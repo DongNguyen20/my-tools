@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="/assets/site.js" defer></script>
 <style>
 /* VOICE: a calm, practical print-shop tool; quick to use on a phone.
    IDEA: a cutting mat with sheets of paper laid on it, ready to print and cut.
@@ -37,6 +38,15 @@ h2{font-size:16px;margin:0 0 10px;font-weight:600}
 .th .bar{display:flex}
 .th button{flex:1;border:0;background:transparent;color:var(--ink);height:34px;font-size:15px;cursor:pointer;padding:0}
 .th button:hover{background:var(--line)}
+.th{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.th img{pointer-events:none}
+.th .n,.th .grip{z-index:1} /* the image's rotate transform would paint over them */
+.th .grip{position:absolute;top:4px;right:4px;background:rgba(15,76,92,.85);color:#fff;font-size:12px;line-height:18px;border-radius:6px;padding:0 5px}
+.th:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.th-hole{opacity:.3;outline:2px dashed var(--acc);outline-offset:-2px}
+.th-float{position:fixed;left:0;top:0;z-index:60;margin:0;pointer-events:none;opacity:.95;box-shadow:0 16px 32px rgba(0,0,0,.3)}
+body.th-dragging,body.th-dragging .th{cursor:grabbing}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}
 label.f:first-of-type{margin-top:0}
@@ -86,7 +96,8 @@ background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),line
         <span>hoặc kéo thả ảnh vào đây · chọn được nhiều ảnh</span>
       </div>
       <input type="file" id="file" accept="image/*" multiple hidden>
-      <div class="thumbs" id="thumbs"></div>
+      <div class="thumbs" id="thumbs" role="list" aria-label="Ảnh đã chọn, theo thứ tự in"></div>
+      <p class="hint" id="dragHint" hidden>Kéo thả ảnh để đổi thứ tự in. Trên điện thoại: chạm giữ ảnh rồi kéo.</p>
       <div class="row" id="listTools" style="margin-top:10px;display:none">
         <button class="ghost" id="rev">Đảo thứ tự</button>
         <button class="ghost" id="clear">Xoá tất cả</button>
@@ -222,20 +233,104 @@ $('thumbs').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const i=S.imgs.findIndex(m=>m.id===+b.dataset.id);if(i<0)return;
   const a=b.dataset.a,L=S.imgs;
-  if(a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
-  if(a==='down'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];
   if(a==='rot')L[i].rot=(L[i].rot+90)%360;
   if(a==='del')L.splice(i,1);
   render();
 });
 $('rev').addEventListener('click',()=>{S.imgs.reverse();render()});
 $('clear').addEventListener('click',()=>{S.imgs=[];render()});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function drawThumbs(){
-  $('listTools').style.display=S.imgs.length?'flex':'none';
-  $('thumbs').innerHTML=S.imgs.map((m,i)=>`<div class="th"><span class="n">${i+1}</span>
-   <img src="${m.url}" alt="" style="transform:rotate(${m.rot}deg)">
-   <div class="bar"><button data-a="up" data-id="${m.id}" aria-label="Lên trước">◀</button><button data-a="rot" data-id="${m.id}" aria-label="Xoay">⟳</button><button data-a="down" data-id="${m.id}" aria-label="Ra sau">▶</button><button data-a="del" data-id="${m.id}" aria-label="Xoá">✕</button></div></div>`).join('');
+  const n=S.imgs.length;
+  $('listTools').style.display=n?'flex':'none';
+  $('dragHint').hidden=n<2;
+  $('thumbs').innerHTML=S.imgs.map((m,i)=>`<div class="th" role="listitem" tabindex="0" data-id="${m.id}" aria-label="Ảnh ${i+1}/${n}: ${esc(m.name)}. Kéo thả, hoặc dùng phím mũi tên trái phải để đổi chỗ.">
+   <span class="n">${i+1}</span>${n>1?'<span class="grip" aria-hidden="true">⠿</span>':''}
+   <img src="${m.url}" alt="" draggable="false" style="transform:rotate(${m.rot}deg)">
+   <div class="bar"><button data-a="rot" data-id="${m.id}" aria-label="Xoay ảnh ${i+1}">⟳</button><button data-a="del" data-id="${m.id}" aria-label="Xoá ảnh ${i+1}">✕</button></div></div>`).join('');
 }
+
+/* ---------- drag to reorder: mouse/pen drag at once, touch after a long press ---------- */
+const TH=$('thumbs'),reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let drag=null;
+TH.addEventListener('contextmenu',e=>{if(e.target.closest('.th'))e.preventDefault()});
+TH.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.th');
+  if(!el||e.target.closest('button')||e.button!==0||S.imgs.length<2)return;
+  drag={el,pid:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,active:false,touch:e.pointerType==='touch'};
+  if(drag.touch)drag.timer=setTimeout(()=>{if(drag&&!drag.active)startDrag()},280);
+});
+addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.pid)return;
+  drag.x=e.clientX;drag.y=e.clientY;
+  if(!drag.active){
+    if(Math.hypot(drag.x-drag.x0,drag.y-drag.y0)<(drag.touch?10:5))return;
+    if(drag.touch){endDrag();return} // the finger moved before the long press: it is a scroll
+    startDrag();
+  }
+  follow();
+});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.pid)endDrag()});
+addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pid)endDrag()});
+// once a touch drag is on, keep the page from scrolling under the finger
+TH.addEventListener('touchmove',e=>{if(drag&&drag.active)e.preventDefault()},{passive:false});
+
+function startDrag(){
+  const d=drag,r=d.el.getBoundingClientRect();
+  d.active=true;d.ox=d.x-r.left;d.oy=d.y-r.top;
+  const g=d.el.cloneNode(true);
+  g.classList.add('th-float');g.removeAttribute('tabindex');g.removeAttribute('role');g.setAttribute('aria-hidden','true');
+  g.style.width=r.width+'px';g.style.height=r.height+'px';
+  document.body.append(g);d.ghost=g;
+  d.el.classList.add('th-hole');document.body.classList.add('th-dragging');
+  if(d.touch&&navigator.vibrate)navigator.vibrate(12);
+  follow();d.raf=requestAnimationFrame(autoScroll);
+}
+function follow(){
+  const d=drag;
+  d.ghost.style.transform=`translate(${d.x-d.ox}px,${d.y-d.oy}px) rotate(-2deg) scale(1.05)`;
+  const items=[...TH.children],from=items.indexOf(d.el);
+  const over=items.find(it=>{
+    if(it===d.el||it.getAnimations().some(a=>a.playState==='running'))return false;
+    const r=it.getBoundingClientRect();return d.x>=r.left&&d.x<=r.right&&d.y>=r.top&&d.y<=r.bottom;
+  });
+  if(!over)return;
+  const before=new Map(items.map(it=>[it,it.getBoundingClientRect()]));
+  if(items.indexOf(over)>from)over.after(d.el);else over.before(d.el);
+  [...TH.children].forEach((it,i)=>{it.querySelector('.n').textContent=i+1});
+  if(reduceMotion.matches)return;
+  for(const it of items){
+    if(it===d.el)continue;
+    const a=before.get(it),b=it.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;
+    if(dx||dy)it.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:170,easing:'cubic-bezier(.2,.7,.3,1)'});
+  }
+}
+function autoScroll(){
+  const d=drag;if(!d||!d.active)return;
+  const edge=70,bottom=innerHeight-(document.querySelector('.dock')?.offsetHeight||0);
+  let v=0;
+  if(d.y<edge)v=-(edge-d.y)/4;else if(d.y>bottom-edge)v=(d.y-(bottom-edge))/4;
+  if(v){scrollBy(0,Math.max(-18,Math.min(18,v)));follow()}
+  d.raf=requestAnimationFrame(autoScroll);
+}
+function endDrag(){
+  const d=drag;drag=null;if(!d)return;
+  clearTimeout(d.timer);cancelAnimationFrame(d.raf);
+  if(!d.active)return;
+  d.ghost.remove();d.el.classList.remove('th-hole');document.body.classList.remove('th-dragging');
+  const order=[...TH.children].map(it=>+it.dataset.id);
+  S.imgs.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+  render();
+}
+TH.addEventListener('keydown',e=>{
+  const el=e.target;if(!el.classList.contains('th'))return;
+  const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(!step)return;
+  e.preventDefault();
+  const L=S.imgs,i=L.findIndex(m=>m.id===+el.dataset.id),j=i+step;
+  if(i<0||j<0||j>=L.length)return;
+  [L[i],L[j]]=[L[j],L[i]];render();
+  TH.querySelector(`.th[data-id="${el.dataset.id}"]`).focus();
+});
 
 /* ---------- layout ---------- */
 function num(id,d,lo,hi){const v=parseFloat($(id).value);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d}
@@ -314,7 +409,7 @@ function render(){
     const s=document.createElement('small');s.textContent=`Tờ ${pi+1}`;d.append(s);box.append(d);
   });
 }
-let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,150)});
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!drag)render()},150)}); // a drag would lose its element
 function setMsg(t){$('msg').textContent=t}
 
 /* ---------- byte helpers ---------- */

@@ -3,34 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tools</title>
+<title>Tools · Công cụ nhỏ chạy ngay trên trình duyệt</title>
+<meta name="description" content="Những công cụ nhỏ, miễn phí, chạy ngay trên trình duyệt. File được xử lý trên máy bạn, không tải lên máy chủ.">
+<meta name="theme-color" content="#0f4c5c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="/assets/site.js" defer></script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f6f6,#101617);--panel:light-dark(#fff,#182123);--ink:light-dark(#152022,#e7eeee);
---mute:light-dark(#5b6b6e,#98a9ab);--line:light-dark(#dbe3e4,#2a3638);--acc:#0f4c5c}
+:root{color-scheme:light dark;--bg:#f5f7f7;--panel:#fff;--ink:#132023;--mute:#5b6b6e;--line:#e0e7e8;--brand:#0f4c5c;--acc:#ff6b4a;--soft:#e8f1f2}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1314;--panel:#141c1e;--ink:#e7eeee;--mute:#98a9ab;--line:#263235;--brand:#6fc2d2;--soft:#18292d}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif}
-main{max-width:880px;margin:0 auto;padding:40px 20px 60px}
-h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 6px}
-.sub{margin:0 0 28px;color:var(--mute)}
-ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-a.card{display:block;height:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;color:inherit;text-decoration:none}
-a.card:hover{border-color:var(--acc)}
-a.card:focus-visible{outline:3px solid #ff6b4a;outline-offset:2px}
-.card b{display:block;font-size:17px;font-weight:600;margin-bottom:4px}
-.card span{color:var(--mute);font-size:14px}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{width:min(1120px,100% - 2*max(4vw,16px));margin-inline:auto}
+
+/* hero */
+.hero{position:relative;padding:clamp(48px,9vw,104px) 0 clamp(36px,6vw,64px);overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;
+  -webkit-mask-image:radial-gradient(ellipse 70% 80% at 50% 0%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 70% 80% at 50% 0%,#000 30%,transparent 75%);opacity:.7}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 20px;padding:6px 14px 6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:500;color:var(--mute)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:#22a06b;box-shadow:0 0 0 4px color-mix(in srgb,#22a06b 20%,transparent)}
+h1{margin:0;max-width:16ch;font-size:clamp(36px,6.4vw,68px);line-height:1.04;letter-spacing:-.035em;font-weight:800;text-wrap:balance}
+h1 em{font-style:normal;color:var(--brand);background:linear-gradient(transparent 70%,color-mix(in srgb,var(--acc) 30%,transparent) 70%)}
+.lead{max-width:56ch;margin:20px 0 32px;font-size:clamp(17px,2vw,19px);color:var(--mute);text-wrap:pretty}
+.search{position:relative;max-width:560px}
+.search svg{position:absolute;left:18px;top:50%;translate:0 -50%;color:var(--mute);pointer-events:none}
+.search input{width:100%;height:56px;padding:0 56px 0 52px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;box-shadow:0 1px 2px rgba(10,30,35,.04),0 8px 24px rgba(10,30,35,.06)}
+.search input::placeholder{color:var(--mute)}
+.search input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 18%,transparent)}
+.search kbd{position:absolute;right:16px;top:50%;translate:0 -50%;min-width:26px;padding:2px 8px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;font:500 13px/1.4 inherit;color:var(--mute);text-align:center;background:var(--bg)}
+@media (hover:none){.search kbd{display:none}}
+
+/* tool list */
+.sechead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 16px}
+h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+#tool-count{font-size:14px;color:var(--mute)}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px}
+.card{position:relative;display:flex;flex-direction:column;gap:10px;height:100%;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--panel);text-decoration:none;transition:border-color .15s,box-shadow .2s,transform .2s}
+.card:hover{border-color:color-mix(in srgb,var(--c) 45%,var(--line));box-shadow:0 18px 40px -16px color-mix(in srgb,var(--c) 45%,transparent);transform:translateY(-2px)}
+.card:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.card-ico{display:grid;place-items:center;width:52px;height:52px;margin-bottom:6px;border-radius:14px;background:var(--c);color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.card-name{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.card-desc{color:var(--mute);font-size:15px;line-height:1.55}
+.card-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.card-tags span{padding:2px 10px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:500;color:var(--ink)}
+.card-go{display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:8px;font-weight:600;font-size:15px;color:var(--brand)}
+.card-go svg{transition:translate .2s}
+.card:hover .card-go svg{translate:4px 0}
+.soon{display:flex;flex-direction:column;justify-content:center;gap:6px;height:100%;min-height:220px;padding:24px;border:1.5px dashed var(--line);border-radius:20px;color:var(--mute);font-size:15px}
+.soon b{color:var(--ink);font-size:17px}
+.soon a{color:var(--brand);font-weight:600}
+#tool-empty{margin:8px 0 0;padding:32px;border:1px dashed var(--line);border-radius:20px;text-align:center;color:var(--mute)}
+
+/* features */
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin:clamp(48px,8vw,88px) 0 0;padding:0;list-style:none}
+.feats li{display:flex;gap:14px;align-items:flex-start}
+.feats .fi{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--brand)}
+.feats b{display:block;font-weight:600}
+.feats span{display:block;color:var(--mute);font-size:15px}
+
+footer{margin-top:clamp(48px,8vw,88px);padding:24px 0 32px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+footer a{color:var(--ink);font-weight:500}
+
+@media (prefers-reduced-motion:reduce){.card,.card-go svg{transition:none}.card:hover{transform:none}}
 </style>
 </head>
-<body>
+<body data-bar="sticky">
 <main>
-  <h1>Tools</h1>
-  <p class="sub">Các công cụ nhỏ chạy ngay trên trình duyệt, không cần cài đặt.</p>
-  <!-- Thêm tool mới: tạo thư mục <ten-tool>/index.html rồi thêm một <li> vào đây. -->
-  <ul>
-    <li><a class="card" href="/ghep-anh/"><b>Ghép ảnh in giấy</b><span>Xếp nhiều ảnh lên một tờ A4/A3…, xuất PDF hoặc Word để in và cắt.</span></a></li>
-  </ul>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow"><i></i>Miễn phí · Không cần đăng ký</p>
+      <h1>Công cụ nhỏ cho việc <em>hằng ngày</em></h1>
+      <p class="lead">Mở là dùng ngay trên trình duyệt, cả trên điện thoại. File của bạn được xử lý ngay trên máy, không tải lên máy chủ nào.</p>
+      <div class="search" role="search">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="tool-search" type="search" placeholder="Tìm công cụ, ví dụ: ảnh, pdf…" aria-label="Tìm công cụ" autocomplete="off">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="list-h">
+    <div class="sechead"><h2 id="list-h">Tất cả công cụ</h2><span id="tool-count"></span></div>
+    <ul class="grid" id="tool-list"><li class="soon"><b>Sắp có thêm</b>Các công cụ mới sẽ xuất hiện ở đây.<a href="https://github.com/DongNguyen20/my-tools" target="_blank" rel="noopener">Xem mã nguồn trên GitHub</a></li></ul>
+    <p id="tool-empty" hidden>Không có công cụ nào khớp “<q></q>”. Thử từ khoá khác nhé.</p>
+
+    <ul class="feats">
+      <li><span class="fi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+        <div><b>Riêng tư</b><span>Ảnh và file không rời khỏi máy bạn.</span></div></li>
+      <li><span class="fi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>
+        <div><b>Không cần cài đặt</b><span>Mở link là dùng, không tài khoản.</span></div></li>
+      <li><span class="fi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+        <div><b>Dùng tốt trên điện thoại</b><span>Giao diện gọn, chạm và kéo thả dễ dàng.</span></div></li>
+    </ul>
+  </section>
 </main>
+<footer>
+  <div class="wrap"><span>© 2026 Tools</span><a href="https://github.com/DongNguyen20/my-tools" target="_blank" rel="noopener">Mã nguồn trên GitHub</a></div>
+</footer>
 </body>
 </html>
