@@ -4,9 +4,17 @@
 // The home page renders its cards from TOOLS too, so a new tool = one entry below.
 (() => {
 
+  // Groups shown in the menu and on the home page, in this order. Each tool names its group with `cat`.
+  const CATS = [
+    { id: 'convert', name: 'Chuyển đổi file', desc: 'Đổi qua lại giữa Word, PDF và ảnh' },
+    { id: 'pdf', name: 'Chỉnh sửa PDF', desc: 'Gộp, tách, sắp xếp, xoay trang' },
+    { id: 'image', name: 'Ảnh & in ấn', desc: 'Xếp ảnh lên giấy để in' },
+  ];
+
   const TOOLS = [
     {
       slug: 'ghep-anh',
+      cat: 'image',
       name: 'Ghép ảnh in giấy',
       short: 'Xếp ảnh lên giấy, xuất PDF / Word',
       desc: 'Xếp nhiều ảnh lên một tờ A4, A3…, tự xoay cho hình to nhất, kéo thả để đổi thứ tự rồi xuất PDF hoặc Word để in và cắt.',
@@ -16,33 +24,37 @@
     },
     {
       slug: 'word-sang-pdf',
+      cat: 'convert',
       name: 'Word sang PDF',
       short: 'File .docx thành PDF',
       desc: 'Mở file Word (.docx), xem trước từng trang rồi lưu thành PDF, chữ vẫn bôi đen và tìm kiếm được.',
-      tags: ['Word', 'PDF', 'Chuyển đổi'],
+      tags: ['Word', 'PDF'],
       color: '#1d4ed8',
       icon: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M13 3v5h5v3"/><path d="M8 13h4M8 17h2"/><path d="M15 18h6m-2.5-2.5L21 18l-2.5 2.5"/>',
     },
     {
       slug: 'pdf-sang-word',
+      cat: 'convert',
       name: 'PDF sang Word',
       short: 'PDF thành file .docx sửa được',
       desc: 'Lấy chữ trong PDF ra file Word để sửa (giữ đậm, nghiêng, cỡ chữ, căn lề), hoặc giữ nguyên hình từng trang.',
-      tags: ['PDF', 'Word', 'Chuyển đổi'],
+      tags: ['PDF', 'Word'],
       color: '#b42318',
       icon: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v5h5v2"/><path d="M8 13h5M8 17h2"/><path d="m14.5 21 .8-3.3 4.4-4.4 2.5 2.5-4.4 4.4z"/>',
     },
     {
       slug: 'anh-pdf',
+      cat: 'convert',
       name: 'Ảnh ↔ PDF',
       short: 'Ảnh thành PDF, PDF thành ảnh',
       desc: 'Gộp nhiều ảnh JPG, PNG thành một file PDF, hoặc tách từng trang PDF ra ảnh JPG/PNG, tải lẻ hoặc cả file .zip.',
-      tags: ['Ảnh', 'PDF', 'JPG', 'PNG', 'Chuyển đổi'],
+      tags: ['Ảnh', 'PDF', 'JPG', 'PNG'],
       color: '#6d28d9',
       icon: '<rect x="3" y="4" width="12" height="12" rx="2"/><path d="m3 13 3.5-3.5 3 3 2-2L15 14"/><circle cx="11" cy="7.5" r="1"/><path d="M18 8h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-1"/>',
     },
     {
       slug: 'gop-tach-pdf',
+      cat: 'pdf',
       name: 'Gộp / tách PDF',
       short: 'Gộp, sắp xếp, xoay, tách trang',
       desc: 'Gộp nhiều file PDF, kéo thả sắp xếp lại trang, xoay hoặc xoá trang, tách ra từng trang hay theo khoảng trang.',
@@ -64,6 +76,10 @@
 
   const slug = location.pathname.split('/').filter(Boolean)[0] || '';
   const current = TOOLS.find(tool => tool.slug === slug);
+  /** Categories with their tools, empty ones left out. */
+  const grouped = (tools = TOOLS) => CATS
+    .map(cat => ({ cat, tools: tools.filter(tool => tool.cat === cat.id) }))
+    .filter(group => group.tools.length);
   const fold = text => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 
   const CSS = `
@@ -85,9 +101,10 @@
 .tk-btn .tk-caret{transition:transform .15s}
 .tk-btn[aria-expanded=true] .tk-caret{transform:rotate(180deg)}
 .tk-bar a:focus-visible,.tk-bar button:focus-visible{outline:3px solid #ff6b4a;outline-offset:2px}
-.tk-pop{position:absolute;right:0;top:calc(100% + 8px);width:min(340px,calc(100vw - 32px));padding:8px;background:var(--tk-bg);color:var(--tk-ink);border:1px solid var(--tk-line);border-radius:16px;box-shadow:0 18px 48px rgba(10,30,35,.2)}
+.tk-pop{position:absolute;right:0;top:calc(100% + 8px);width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 84px);overflow-y:auto;overscroll-behavior:contain;padding:8px;background:var(--tk-bg);color:var(--tk-ink);border:1px solid var(--tk-line);border-radius:16px;box-shadow:0 18px 48px rgba(10,30,35,.2)}
 .tk-pop[hidden]{display:none}
-.tk-pop-h{margin:6px 10px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tk-mute)}
+.tk-pop .tk-pop-h:first-child{margin-top:6px}
+.tk-pop-h{margin:14px 10px 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tk-mute)}
 .tk-pop ul{list-style:none;margin:0;padding:0}
 .tk-pop li a{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;color:inherit;text-decoration:none}
 .tk-pop li a:hover,.tk-pop li a[aria-current=page]{background:var(--tk-hover)}
@@ -117,10 +134,12 @@
   function bar() {
     const nav = document.createElement('header');
     nav.className = 'tk-bar' + (current ? ' tk-in-tool' : '') + (document.body.dataset.bar === 'sticky' ? ' tk-sticky' : '');
-    const items = TOOLS.map(tool => `<li><a href="/${tool.slug}/"${tool === current ? ' aria-current="page"' : ''}>
+    const item = tool => `<li><a href="/${tool.slug}/"${tool === current ? ' aria-current="page"' : ''}>
         <span class="tk-ico" style="background:${tool.color}">${svg(tool.icon, 20)}</span>
         <span><b>${tool.name}</b><small>${tool.short}</small></span>
-        ${tool === current ? '<span class="tk-now">Đang mở</span>' : ''}</a></li>`).join('');
+        ${tool === current ? '<span class="tk-now">Đang mở</span>' : ''}</a></li>`;
+    const groups = grouped().map(({ cat, tools }) =>
+      `<p class="tk-pop-h" id="tk-g-${cat.id}">${cat.name}</p><ul aria-labelledby="tk-g-${cat.id}">${tools.map(item).join('')}</ul>`).join('');
     nav.innerHTML = `
       <a class="tk-home" href="/"${current ? ' aria-label="Về trang chủ Tools"' : ''}>
         ${current ? svg(ICON.back, 20, 'tk-chev') : ''}${LOGO}<span class="tk-name">Tools</span></a>
@@ -129,8 +148,7 @@
       <div class="tk-menu">
         <button type="button" class="tk-btn" aria-expanded="false" aria-controls="tk-pop">${svg(ICON.grid, 18)}<span class="tk-btn-t">Công cụ</span>${svg(ICON.caret, 16, 'tk-caret')}</button>
         <div class="tk-pop" id="tk-pop" hidden>
-          <p class="tk-pop-h">Công cụ</p>
-          <ul>${items}</ul>
+          ${groups}
           <a class="tk-all" href="/">Xem tất cả công cụ ${svg(ICON.arrow, 16)}</a>
         </div>
       </div>`;
@@ -161,14 +179,34 @@
     const input = document.getElementById('tool-search');
     const count = document.getElementById('tool-count');
     const empty = document.getElementById('tool-empty');
-    const soon = list.innerHTML; // the "more coming" card written in the page
-    const index = TOOLS.map(tool => ({ tool, key: fold([tool.name, tool.desc, ...tool.tags].join(' ')) }));
+    const chips = document.getElementById('tool-cats');
+    const catName = Object.fromEntries(CATS.map(cat => [cat.id, cat.name]));
+    const index = TOOLS.map(tool => ({ tool, key: fold([tool.name, tool.desc, catName[tool.cat], ...tool.tags].join(' ')) }));
+    let only = ''; // selected category, '' = all
+
+    chips.innerHTML = [{ id: '', name: 'Tất cả', n: TOOLS.length }, ...grouped().map(({ cat, tools }) => ({ ...cat, n: tools.length }))]
+      .map(cat => `<button type="button" data-cat="${cat.id}" aria-pressed="${cat.id === only}">${cat.name}<span>${cat.n}</span></button>`).join('');
+    chips.addEventListener('click', event => {
+      const chip = event.target.closest('button');
+      if (!chip) return;
+      only = chip.dataset.cat;
+      chips.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === chip)));
+      draw();
+    });
 
     const draw = () => {
       const query = fold(input.value.trim());
-      const hits = index.filter(item => !query || query.split(/\s+/).every(word => item.key.includes(word)));
-      list.innerHTML = hits.map(item => card(item.tool)).join('') + (query ? '' : soon);
-      count.textContent = query ? `${hits.length} / ${TOOLS.length} công cụ` : `${TOOLS.length} công cụ`;
+      const hits = index
+        .filter(item => !query || query.split(/\s+/).every(word => item.key.includes(word)))
+        .map(item => item.tool)
+        .filter(tool => !only || tool.cat === only);
+      list.innerHTML = grouped(hits).map(({ cat, tools }) => `
+        <section class="group" aria-labelledby="g-${cat.id}">
+          <div class="group-h"><h3 id="g-${cat.id}">${cat.name}</h3><span>${cat.desc}</span></div>
+          <ul class="grid">${tools.map(card).join('')}</ul>
+        </section>`).join('');
+      const pool = only ? TOOLS.filter(tool => tool.cat === only).length : TOOLS.length;
+      count.textContent = hits.length === pool ? `${pool} công cụ` : `${hits.length} / ${pool} công cụ`;
       empty.hidden = hits.length > 0;
       empty.querySelector('q').textContent = input.value.trim();
     };
