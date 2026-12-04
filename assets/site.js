@@ -248,7 +248,10 @@
     const tabs = document.getElementById('tool-tabs');
     const groups = grouped();
     const catName = Object.fromEntries(CATS.map(cat => [cat.id, cat.name]));
-    const index = TOOLS.map(tool => ({ tool, key: fold([tool.name, tool.desc, catName[tool.cat], ...tool.tags].join(' ')) }));
+    // words without accents; a query word must be the start of one of them ("anh" finds "ảnh", not "thành")
+    const words = text => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
+    const index = TOOLS.map(tool => ({ tool, words: words([tool.name, tool.short, tool.desc, catName[tool.cat], ...tool.tags].join(' ')) }));
+    const matches = (item, query) => query.every(q => item.words.some(word => word.startsWith(q)));
     const fromHash = () => groups.find(group => `#${group.cat.id}` === location.hash)?.cat.id;
     let chosen = fromHash() || groups[0].cat.id; // tab picked by the user
     let active = chosen; // tab shown (a search may show another one)
@@ -265,7 +268,12 @@
       button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (focus) button.focus();
     };
-    tabs.addEventListener('click', event => { const button = event.target.closest('[role=tab]'); if (button) select(button.dataset.cat); });
+    tabs.addEventListener('click', event => {
+      const button = event.target.closest('[role=tab]');
+      if (!button) return;
+      input.value = ''; // picking a tab leaves the search
+      select(button.dataset.cat);
+    });
     tabs.addEventListener('keydown', event => {
       const i = buttons.findIndex(b => b.dataset.cat === active);
       const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: buttons.length - 1 }[event.key];
@@ -277,12 +285,12 @@
 
     const draw = () => {
       const text = input.value.trim();
-      const query = fold(text);
-      const hits = index.filter(item => !query || query.split(/\s+/).every(word => item.key.includes(word))).map(item => item.tool);
+      const query = words(text);
+      const searching = query.length > 0;
+      const hits = index.filter(item => !searching || matches(item, query)).map(item => item.tool);
       const per = Object.fromEntries(groups.map(({ cat }) => [cat.id, hits.filter(tool => tool.cat === cat.id)]));
-      // searching and the picked tab has nothing: show the first tab that has results
       active = chosen;
-      if (query && !per[active].length) active = (groups.find(({ cat }) => per[cat.id].length) || { cat: { id: chosen } }).cat.id;
+      tabs.classList.toggle('searching', searching);
       for (const button of buttons) {
         const id = button.dataset.cat;
         const on = id === active;
@@ -292,13 +300,19 @@
         button.classList.toggle('none', !per[id].length);
       }
       list.setAttribute('aria-labelledby', `tab-${active}`);
-      const cat = CATS.find(c => c.id === active);
-      const tools = per[active];
       list.hidden = !hits.length;
-      list.innerHTML = `
-        <p class="tab-desc"><span>${query ? `${hits.length} kết quả cho “${esc(text)}”${hits.length > tools.length ? ` · ${tools.length} trong nhóm này` : ''}` : cat.desc}</span>
-          <span>${tools.length} công cụ</span></p>
-        <ul class="grid">${tools.map(card).join('')}</ul>`;
+      if (searching) {
+        // results from every group at once, under the group's name
+        list.innerHTML = `<p class="tab-desc"><span>${hits.length} kết quả cho “${esc(text)}”</span></p>` +
+          grouped(hits).map(({ cat, tools }) => `
+            <p class="res-h" style="--c:${cat.color}">${svg(cat.icon, 16)}${cat.name}</p>
+            <ul class="grid">${tools.map(card).join('')}</ul>`).join('');
+      } else {
+        const cat = CATS.find(c => c.id === active);
+        list.innerHTML = `
+          <p class="tab-desc"><span>${cat.desc}</span><span>${per[active].length} công cụ</span></p>
+          <ul class="grid">${per[active].map(card).join('')}</ul>`;
+      }
       empty.hidden = hits.length > 0;
       empty.querySelector('q').textContent = text;
     };

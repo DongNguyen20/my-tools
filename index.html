@@ -109,7 +109,12 @@ body.dz-dragging .dz-over{display:grid}
 #tool-list:focus-visible{outline:none}
 .tab-desc{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:14px;color:var(--mute)}
 .tab-desc span:last-child{flex:none;color:var(--faint)}
-#tool-count{margin:0 0 14px;font-size:14px;color:var(--mute)}
+.tabs.searching button[aria-selected=true]{border-bottom-color:transparent;font-weight:500;color:var(--mute)}
+.tabs.searching button[aria-selected=true] .n{background:var(--soft);color:var(--mute)}
+.res-h{display:flex;align-items:center;gap:8px;margin:18px 0 10px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.tab-desc+.res-h{margin-top:4px}
+.res-h svg{color:var(--c)}
+@media (prefers-color-scheme:dark){.res-h svg{color:color-mix(in srgb,var(--c) 45%,#fff)}}
 .grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px}
 .card{display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:12px;row-gap:1px;align-items:center;align-content:center;height:100%;padding:12px 8px 12px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow);text-decoration:none;transition:border-color .15s,box-shadow .2s,transform .2s}
 .card:hover{border-color:color-mix(in srgb,var(--c) 40%,var(--line));box-shadow:0 10px 24px -16px color-mix(in srgb,var(--c) 60%,transparent);transform:translateY(-1px)}
