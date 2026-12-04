@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word sang PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/tool.css">
+<script src="/assets/site.js" defer></script>
+<style>
+#preview{transform-origin:top left}
+#preview .docx-wrapper{background:transparent;padding:0;align-items:flex-start}
+#preview .docx-wrapper>section.docx{margin-bottom:18px;box-shadow:0 1px 0 rgba(0,0,0,.2),0 10px 24px rgba(0,0,0,.28)}
+.steps{margin:0;padding-left:20px;font-size:14px;color:var(--mute)}
+.steps li{margin:4px 0}
+.steps b{color:var(--ink)}
+@media print{
+  .tk-bar,.page>header,.controls,.dock,.mathead{display:none!important}
+  html,body,.page,.mat{background:#fff!important;margin:0!important;padding:0!important;border-radius:0!important;min-height:0!important;max-width:none!important}
+  .cols{display:block!important}
+  #preview{zoom:1!important}
+  #preview .docx-wrapper{display:block!important}
+  #preview .docx-wrapper>section.docx{box-shadow:none!important;margin:0!important;overflow:visible!important;break-after:page;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  #preview .docx-wrapper>section.docx:last-child{break-after:auto}
+  #preview .docx-wrapper>section.docx.fits{height:var(--page-h)!important;min-height:0!important;overflow:hidden!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+<style id="pageSize"></style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>Word sang PDF</h1>
+    <p class="lead">Mở file Word (.docx), xem trước rồi lưu thành PDF. Chữ trong PDF vẫn bôi đen, tìm kiếm được.</p>
+  </header>
+
+  <div class="cols">
+    <div class="stack controls">
+      <section class="panel">
+        <h2>1. Chọn file Word</h2>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file Word">
+          <b>Chạm để chọn file .docx</b>
+          <span>hoặc kéo thả file vào đây</span>
+        </div>
+        <input type="file" id="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <div class="file" id="fileInfo" hidden>
+          <div><b id="fname"></b><small id="fmeta"></small></div>
+          <button class="ghost" id="change">Đổi file</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>2. Lưu PDF</h2>
+        <ol class="steps">
+          <li>Bấm nút <b>Lưu PDF</b> ở dưới cùng.</li>
+          <li>Trong hộp thoại in, chọn máy in <b>“Lưu dưới dạng PDF”</b> (Save as PDF) rồi bấm <b>Lưu</b>.</li>
+          <li>Trên iPhone: trong màn hình in, bấm nút <b>Chia sẻ</b> → <b>Lưu vào Tệp</b>.</li>
+        </ol>
+        <p class="note">Chỉ hỗ trợ .docx. File .doc đời cũ: mở bằng Word rồi lưu lại thành .docx. Font không có trên máy sẽ được thay bằng font gần giống, nên ngắt dòng có thể lệch đôi chút so với Word.</p>
+      </section>
+    </div>
+
+    <section class="mat" aria-label="Xem trước">
+      <div class="mathead"><span>Xem trước</span><b id="summary"></b></div>
+      <div id="preview"><div class="empty">Chọn file Word để xem trước ở đây.</div></div>
+    </section>
+  </div>
+</main>
+
+<div class="dock">
+  <div class="msg" id="msg">Chưa có file nào.</div>
+  <button class="go" id="go" disabled>Lưu PDF</button>
+</div>
+
+<script type="module">
+import { $, setupDrop, statusLine, loadScript, baseName, fmtSize } from '/assets/kit.js';
+
+const say = statusLine($('#msg'));
+const preview = $('#preview');
+let docName = '';
+
+const isDocx = file => /\.docx$/i.test(file.name) || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+setupDrop({
+  drop: $('#drop'), input: $('#file'), accept: isDocx,
+  onFiles: files => open(files[0]),
+  onReject: () => say('Chỉ hỗ trợ file .docx. File .doc đời cũ: mở bằng Word rồi lưu lại thành .docx.', true),
+});
+$('#change').addEventListener('click', () => $('#file').click());
+
+async function open(file) {
+  say(`Đang mở ${file.name}…`);
+  $('#go').disabled = true;
+  try {
+    await loadScript('/assets/vendor/jszip/jszip.min.js');
+    await loadScript('/assets/vendor/docx-preview/docx-preview.min.js');
+    preview.innerHTML = '';
+    preview.style.zoom = 1;
+    await window.docx.renderAsync(await file.arrayBuffer(), preview, preview, {
+      className: 'docx', inWrapper: true, breakPages: true,
+      ignoreLastRenderedPageBreak: false, // follow Word's own pagination when the file has it
+      experimental: true, useBase64URL: true,
+      renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true,
+    });
+    const pages = preview.querySelectorAll('section.docx');
+    if (!pages.length) throw new Error('file không có nội dung');
+    docName = baseName(file.name);
+    $('#fname').textContent = file.name;
+    $('#fmeta').textContent = `${fmtSize(file.size)} · khoảng ${pages.length} trang`;
+    $('#fileInfo').hidden = false;
+    $('#drop').hidden = true;
+    setPageSize(pages[0]);
+    markFittingPages(pages);
+    fit();
+    say('Sẵn sàng. Bấm “Lưu PDF” rồi chọn “Lưu dưới dạng PDF”.');
+    $('#go').disabled = false;
+  } catch (error) {
+    preview.innerHTML = '<div class="empty">Không mở được file này.</div>';
+    say(`Không mở được file: ${error.message || error}. File có thể bị hỏng hoặc không phải .docx.`, true);
+  }
+}
+
+/** Print on the document's own paper size (taken from the first section), margins come from the page padding. */
+function setPageSize(section) {
+  const w = section.style.width || '210mm';
+  const h = section.style.minHeight || '297mm';
+  $('#pageSize').textContent = `@media print{@page{size:${w} ${h};margin:0}}`;
+  const mm = value => Math.round((parseFloat(value) * (value.endsWith('pt') ? 25.4 / 72 : 1)));
+  const name = { '210x297': 'A4', '297x210': 'A4 ngang', '216x279': 'Letter', '148x210': 'A5', '297x420': 'A3' }[`${mm(w)}x${mm(h)}`];
+  $('#summary').textContent = name || `${mm(w)} × ${mm(h)} mm`;
+}
+
+/**
+ * A page whose content is (nearly) its paper height is pinned to exactly that height when printing, so a
+ * pixel or two of rounding does not spill onto a blank extra sheet. Pages that really overflow keep flowing.
+ */
+function markFittingPages(pages) {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;height:100pt';
+  document.body.append(probe);
+  const pxPerPt = probe.offsetHeight / 100;
+  probe.remove();
+  for (const page of pages) {
+    const h = parseFloat(page.style.minHeight);
+    if (!h || !page.style.minHeight.endsWith('pt')) continue;
+    page.style.setProperty('--page-h', page.style.minHeight);
+    page.classList.toggle('fits', page.scrollHeight <= h * pxPerPt + 8);
+  }
+}
+
+/** Shrink the preview to the column width (pages are rendered at their real size). */
+function fit() {
+  const first = preview.querySelector('section.docx');
+  if (!first) return;
+  preview.style.zoom = 1;
+  const room = preview.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(preview.parentElement).paddingLeft);
+  preview.style.zoom = Math.min(1, room / first.offsetWidth);
+}
+let resizeTimer;
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(fit, 150); });
+
+$('#go').addEventListener('click', () => {
+  const title = document.title;
+  document.title = docName; // browsers use the title as the PDF file name
+  addEventListener('afterprint', () => { document.title = title; }, { once: true });
+  print();
+});
+</script>
+</body>
+</html>

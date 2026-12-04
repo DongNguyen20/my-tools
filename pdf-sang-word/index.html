@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF sang Word</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/tool.css">
+<script src="/assets/site.js" defer></script>
+<style>
+.mode{display:block;margin-top:8px;font-size:13px;color:var(--mute)}
+.th{cursor:default}
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>PDF sang Word</h1>
+    <p class="lead">Chuyển file PDF thành file Word (.docx): lấy chữ ra để sửa, hoặc giữ nguyên hình từng trang.</p>
+  </header>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="panel">
+        <h2>1. Chọn file PDF</h2>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file PDF">
+          <b>Chạm để chọn file PDF</b>
+          <span>hoặc kéo thả file vào đây</span>
+        </div>
+        <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+        <div class="file" id="fileInfo" hidden>
+          <div><b id="fname"></b><small id="fmeta"></small></div>
+          <button class="ghost" id="change">Đổi file</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>2. Cách chuyển</h2>
+        <div class="seg" id="modeSeg">
+          <button data-v="text" aria-pressed="true">Chữ sửa được</button>
+          <button data-v="image" aria-pressed="false">Giữ nguyên hình</button>
+        </div>
+        <span class="mode" id="modeNote"></span>
+        <div id="dpiBox" hidden>
+          <label class="f">Độ nét</label>
+          <div class="seg" id="dpiSeg">
+            <button data-v="150" aria-pressed="true">Vừa (file nhẹ)</button>
+            <button data-v="220" aria-pressed="false">Cao</button>
+          </div>
+        </div>
+        <label class="f" for="outName">Tên file</label>
+        <input type="text" id="outName" value="tai-lieu" autocomplete="off">
+      </section>
+    </div>
+
+    <section class="mat" aria-label="Các trang">
+      <div class="mathead"><span>Các trang</span><b id="summary"></b></div>
+      <div id="pages"><div class="empty">Chọn file PDF để xem các trang ở đây.</div></div>
+    </section>
+  </div>
+</main>
+
+<div class="dock">
+  <div class="msg" id="msg">Chưa có file nào.</div>
+  <button class="go" id="go" disabled>Tải file Word</button>
+</div>
+
+<script type="module">
+import {
+  $, esc, setupDrop, statusLine, baseName, fmtSize, download, tick, isPdf,
+  pdfjs, openPdf, renderPage, pdfError, canvasBytes, buildDocx, docxAnchor, xmlText,
+} from '/assets/kit.js';
+
+const say = statusLine($('#msg'));
+const NOTES = {
+  text: 'Lấy chữ ra thành đoạn văn sửa được, giữ chữ đậm/nghiêng, cỡ chữ, căn lề. Bảng, cột và hình ảnh sẽ không giữ được. PDF scan (ảnh chụp) không có chữ để lấy.',
+  image: 'Mỗi trang PDF thành một hình trong Word: nhìn giống hệt bản gốc nhưng không sửa được chữ.',
+};
+const S = { mode: 'text', dpi: 150, pdf: null, busy: false };
+let loadId = 0;
+
+function seg(id, key, after) {
+  $(id).addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    for (const b of $(id).children) b.setAttribute('aria-pressed', String(b === button));
+    S[key] = Number.isNaN(Number(button.dataset.v)) ? button.dataset.v : Number(button.dataset.v);
+    after && after();
+  });
+}
+const showMode = () => { $('#modeNote').textContent = NOTES[S.mode]; $('#dpiBox').hidden = S.mode !== 'image'; };
+seg('#modeSeg', 'mode', showMode);
+seg('#dpiSeg', 'dpi');
+showMode();
+
+setupDrop({
+  drop: $('#drop'), input: $('#file'), accept: isPdf,
+  onFiles: files => open(files[0]),
+  onReject: () => say('Hãy chọn một file PDF.', true),
+});
+$('#change').addEventListener('click', () => $('#file').click());
+
+async function open(file) {
+  const id = ++loadId;
+  say(`Đang mở ${file.name}…`);
+  $('#go').disabled = true;
+  try {
+    const pdf = await openPdf(new Uint8Array(await file.arrayBuffer()), { fontNames: true });
+    if (id !== loadId) return;
+    if (S.pdf) S.pdf.destroy();
+    S.pdf = pdf;
+    $('#fname').textContent = file.name;
+    $('#fmeta').textContent = `${fmtSize(file.size)} · ${pdf.numPages} trang`;
+    $('#fileInfo').hidden = false;
+    $('#drop').hidden = true;
+    $('#outName').value = baseName(file.name);
+    $('#summary').textContent = `${pdf.numPages} trang`;
+    $('#go').disabled = false;
+    say('Sẵn sàng. Chọn cách chuyển rồi bấm “Tải file Word”.');
+    await drawThumbs(pdf, id);
+  } catch (error) {
+    if (id === loadId) say(pdfError(error), true);
+  }
+}
+
+async function drawThumbs(pdf, id) {
+  const box = $('#pages');
+  const shown = Math.min(pdf.numPages, 60);
+  box.innerHTML = '<div class="thumbs" id="thumbs"></div>' + (pdf.numPages > shown ? `<p class="note" style="color:#cfe1e5">… và ${pdf.numPages - shown} trang nữa</p>` : '');
+  const grid = $('#thumbs');
+  for (let i = 1; i <= shown; i++) {
+    const page = await pdf.getPage(i);
+    if (id !== loadId) return;
+    const base = page.getViewport({ scale: 1 });
+    const canvas = await renderPage(page, Math.min(2, (260 / Math.max(base.width, base.height)) * (devicePixelRatio || 1)));
+    if (id !== loadId) return;
+    const card = document.createElement('div');
+    card.className = 'th';
+    card.innerHTML = `<span class="n">${i}</span><div class="pic"></div>`;
+    card.querySelector('.pic').append(canvas);
+    grid.append(card);
+  }
+}
+
+/* ---------------- text mode: rebuild paragraphs from positioned text ---------------- */
+const median = values => { const s = [...values].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const round1 = value => Math.round(value * 2) / 2;
+
+/** Common families, matched against the PDF font name ("ABCDEF+TimesNewRomanPS-BoldMT"). */
+const FAMILIES = [
+  [/times/i, 'Times New Roman'], [/arial|helvetica/i, 'Arial'], [/calibri/i, 'Calibri'], [/cambria/i, 'Cambria'],
+  [/tahoma/i, 'Tahoma'], [/verdana/i, 'Verdana'], [/georgia/i, 'Georgia'], [/segoe/i, 'Segoe UI'], [/roboto/i, 'Roboto'],
+  [/courier/i, 'Courier New'], [/garamond/i, 'Garamond'], [/aptos/i, 'Aptos'], [/notosans|noto ?sans/i, 'Noto Sans'],
+];
+function fontStyle(page, fontName) {
+  try {
+    if (page.commonObjs.has(fontName)) {
+      const name = (page.commonObjs.get(fontName).name || '').replace(/^[A-Z]{6}\+/, '');
+      const family = (FAMILIES.find(([re]) => re.test(name)) || [])[1] || '';
+      return { bold: /bold|black|heavy|semibold|demi/i.test(name), italic: /italic|oblique/i.test(name), family };
+    }
+  } catch { /* font not loaded */ }
+  return { bold: false, italic: false, family: '' };
+}
+
+async function pageLines(lib, page) {
+  const viewport = page.getViewport({ scale: 1 });
+  await renderPage(page, 0.15); // loads the fonts so their names (bold/italic) can be read
+  const content = await page.getTextContent();
+  const items = [];
+  for (const item of content.items) {
+    if (!item.str || !item.str.trim() && !item.hasEOL && item.str !== ' ') continue;
+    const t = lib.Util.transform(viewport.transform, item.transform);
+    const size = Math.hypot(t[2], t[3]) || Math.abs(item.height) || 10;
+    items.push({ str: item.str, x: t[4], y: t[5], w: item.width, size, ...fontStyle(page, item.fontName) });
+  }
+  items.sort((a, b) => a.y - b.y || a.x - b.x);
+  const lines = [];
+  for (const item of items) {
+    const line = lines.find(l => Math.abs(l.y - item.y) <= Math.min(l.size, item.size) * 0.45);
+    if (line) { line.items.push(item); line.size = Math.max(line.size, item.size); }
+    else lines.push({ y: item.y, size: item.size, items: [item] });
+  }
+  for (const line of lines) {
+    line.items.sort((a, b) => a.x - b.x);
+    const segs = [];
+    let prev = null;
+    for (const item of line.items) {
+      let text = item.str;
+      if (prev) {
+        const gap = item.x - (prev.x + prev.w);
+        if (gap > item.size * 2.5) text = `\t${text.trimStart()}`;
+        else if (gap > item.size * 0.18 && !/\s$/.test(prev.str) && !/^\s/.test(text)) text = ` ${text}`;
+      }
+      const last = segs[segs.length - 1];
+      if (last && last.bold === item.bold && last.italic === item.italic && last.family === item.family) last.text += text;
+      else segs.push({ text, bold: item.bold, italic: item.italic, family: item.family });
+      prev = item;
+    }
+    line.segs = segs;
+    line.text = segs.map(s => s.text).join('');
+    line.x = line.items[0].x;
+    line.right = Math.max(...line.items.map(i => i.x + i.w));
+    line.size = round1(median(line.items.map(i => i.size)));
+  }
+  return { lines: lines.filter(l => l.text.trim()).sort((a, b) => a.y - b.y), width: viewport.width, height: viewport.height };
+}
+
+function paragraphs({ lines, width }) {
+  if (!lines.length) return [];
+  const left = Math.min(...lines.map(l => l.x));
+  const right = Math.max(...lines.map(l => l.right));
+  const body = right - left;
+  const out = [];
+  let para = null;
+  let prev = null;
+  for (const line of lines) {
+    const gap = prev ? line.y - prev.y : 0;
+    const shortPrev = prev && prev.right < right - body * 0.15 && /[.:;!?…)"”]$/.test(prev.text.trim());
+    const startNew = !para || gap > prev.size * 1.8 || gap < 0 || Math.abs(line.size - prev.size) > 1.5
+      || line.x - prev.x > prev.size * 1.2 || shortPrev;
+    if (startNew) {
+      para = { lines: [line], before: prev ? gap : 0 };
+      out.push(para);
+    } else para.lines.push(line);
+    prev = line;
+  }
+  return out.map(p => {
+    const ls = p.lines;
+    const size = round1(median(ls.map(l => l.size)));
+    const minX = Math.min(...ls.map(l => l.x));
+    const centered = ls.every(l => Math.abs((l.x + l.right) / 2 - width / 2) < width * 0.05) && ls.every(l => l.right - l.x < body * 0.85);
+    const rightAligned = !centered && ls.every(l => Math.abs(l.right - right) < size) && minX > left + body * 0.4;
+    const justified = !centered && ls.length > 1 && ls.slice(0, -1).every(l => l.right > right - size * 1.5);
+    const segs = [];
+    ls.forEach((line, i) => {
+      line.segs.forEach((seg, j) => {
+        let text = seg.text;
+        if (i > 0 && j === 0) {
+          const before = segs[segs.length - 1];
+          if (before && /[A-Za-zÀ-ỹ]-$/.test(before.text) && /^[a-zà-ỹ]/.test(text)) before.text = before.text.slice(0, -1);
+          else if (before && !/\s$/.test(before.text)) text = ` ${text.trimStart()}`;
+        }
+        const last = segs[segs.length - 1];
+        if (last && last.bold === seg.bold && last.italic === seg.italic && last.family === seg.family) last.text += text; else segs.push({ ...seg, text });
+      });
+    });
+    const pitch = ls.length > 1 ? median(ls.slice(1).map((l, i) => l.y - ls[i].y)) : size * 1.2;
+    return {
+      segs, size,
+      align: centered ? 'center' : rightAligned ? 'right' : justified ? 'both' : 'left',
+      indent: centered || rightAligned ? 0 : Math.max(0, minX - left),
+      firstLine: centered || rightAligned || ls.length < 2 ? 0 : ls[0].x - minX,
+      line: Math.max(240, Math.min(480, Math.round((pitch / (size * 1.15)) * 240))),
+      before: Math.max(0, Math.min(480, Math.round((p.before - size * 1.25) * 20))),
+      left,
+    };
+  });
+}
+
+function runXml(seg, size, bodySize, docFont) {
+  const font = seg.family && seg.family !== docFont ? `<w:rFonts w:ascii="${seg.family}" w:hAnsi="${seg.family}" w:cs="${seg.family}"/>` : '';
+  const props = `${font}${seg.bold ? '<w:b/><w:bCs/>' : ''}${seg.italic ? '<w:i/><w:iCs/>' : ''}${size !== bodySize ? `<w:sz w:val="${size * 2}"/><w:szCs w:val="${size * 2}"/>` : ''}`;
+  const text = seg.text.split('\t').map(part => `<w:t xml:space="preserve">${xmlText(part)}</w:t>`).join('<w:tab/>');
+  return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}${text}</w:r>`;
+}
+
+async function textDocx(pdf) {
+  const lib = await pdfjs();
+  const pages = [];
+  let chars = 0;
+  for (let i = 1; i <= pdf.numPages; i++) {
+    say(`Đang đọc chữ trang ${i}/${pdf.numPages}…`);
+    await tick();
+    const page = await pdf.getPage(i);
+    const layout = await pageLines(lib, page);
+    const paras = paragraphs(layout);
+    chars += layout.lines.reduce((n, l) => n + l.text.trim().length, 0);
+    pages.push({ ...layout, paras });
+  }
+  if (chars < 10 * pdf.numPages) return null; // a scan: nothing to extract
+  const sizes = pages.flatMap(p => p.paras.flatMap(par => par.segs.map(s => ({ size: par.size, n: s.text.length }))));
+  const weighted = sizes.flatMap(s => Array(Math.min(50, Math.ceil(s.n / 20))).fill(s.size));
+  const bodySize = Math.max(8, Math.min(16, Math.round(median(weighted)) || 12));
+  const byFamily = {};
+  pages.forEach(p => p.paras.forEach(par => par.segs.forEach(s => { if (s.family) byFamily[s.family] = (byFamily[s.family] || 0) + s.text.length; })));
+  const docFont = Object.entries(byFamily).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Times New Roman';
+  const first = pages[0];
+  const margin = Math.max(36, Math.min(90, Math.round(Math.min(...pages.filter(p => p.paras.length).map(p => p.paras[0].left)) || 72)));
+  const twip = pt => Math.round(pt * 20);
+  const body = pages.map((p, pi) => {
+    if (!p.paras.length) return `<w:p>${pi ? '<w:pPr><w:pageBreakBefore/></w:pPr>' : ''}</w:p>`;
+    return p.paras.map((par, i) => {
+      const ind = par.indent || par.firstLine ? `<w:ind w:left="${twip(par.indent)}"${par.firstLine > 0 ? ` w:firstLine="${twip(par.firstLine)}"` : par.firstLine < 0 ? ` w:hanging="${twip(-par.firstLine)}"` : ''}/>` : '';
+      const pPr = `${pi && !i ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${i ? par.before : 0}" w:after="0" w:line="${par.line}" w:lineRule="auto"/>${ind}<w:jc w:val="${par.align}"/>`;
+      return `<w:p><w:pPr>${pPr}</w:pPr>${par.segs.map(seg => runXml(seg, par.size, bodySize, docFont)).join('')}</w:p>`;
+    }).join('');
+  }).join('');
+  return buildDocx({ body, page: { w: first.width, h: first.height }, margin, fontSize: bodySize, font: docFont });
+}
+
+/* ---------------- image mode: one picture per page ---------------- */
+async function imageDocx(pdf) {
+  const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
+  const media = [];
+  const parts = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    say(`Đang chụp trang ${i}/${pdf.numPages}…`);
+    await tick();
+    const page = await pdf.getPage(i);
+    const vp = page.getViewport({ scale: 1 });
+    const canvas = await renderPage(page, S.dpi / 72);
+    media.push({ name: `trang${i}.jpeg`, bytes: await canvasBytes(canvas, 'image/jpeg', 0.85) });
+    canvas.width = 0;
+    const k = Math.min(first.width / vp.width, first.height / vp.height);
+    const w = vp.width * k;
+    const h = vp.height * k;
+    parts.push(`<w:p><w:pPr>${i > 1 ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${docxAnchor(`rId${i}`, i, { x: (first.width - w) / 2, y: (first.height - h) / 2, w, h })}</w:p>`);
+  }
+  return buildDocx({ body: parts.join(''), page: { w: first.width, h: first.height }, margin: 0, media });
+}
+
+$('#go').addEventListener('click', async () => {
+  if (!S.pdf || S.busy) return;
+  S.busy = true;
+  $('#go').disabled = true;
+  try {
+    const blob = S.mode === 'text' ? await textDocx(S.pdf) : await imageDocx(S.pdf);
+    if (!blob) {
+      say('PDF này là ảnh scan, không có chữ để lấy. Hãy chọn “Giữ nguyên hình”.', true);
+    } else {
+      const name = `${baseName($('#outName').value)}.docx`;
+      download(name, blob);
+      say(`Đã tạo ${name} (${fmtSize(blob.size)}).`);
+    }
+  } catch (error) {
+    say(pdfError(error), true);
+  }
+  S.busy = false;
+  $('#go').disabled = false;
+});
+</script>
+</body>
+</html>

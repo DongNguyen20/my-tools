@@ -1,0 +1,74 @@
+/* Shared look of the tool pages: teal mat #0f4c5c, coral accent #ff6b4a, Be Vietnam Pro.
+   (Ghép ảnh keeps its own inline copy of the same look.) */
+:root{color-scheme:light dark;--bg:#f4f6f6;--panel:#fff;--ink:#152022;--mute:#5b6b6e;--line:#dbe3e4;--mat:#0f4c5c;--acc:#ff6b4a;--acc-ink:#fff;--chip:#eef3f3;--bad:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#101617;--panel:#182123;--ink:#e7eeee;--mute:#98a9ab;--line:#2a3638;--chip:#202c2e;--bad:#f97066}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.page{max-width:1180px;margin:0 auto;padding:20px max(4vw,16px) 120px}
+.page>header{margin-bottom:18px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.lead{margin:0;color:var(--mute)}
+h2{font-size:16px;margin:0 0 10px;font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.cols{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.cols>.stack{display:contents}.cols>.stack>.panel{order:3}.cols>.stack>.panel:first-child{order:1}.cols>.mat{order:2;min-height:240px}}
+
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer;min-height:110px}
+.drop.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.drop b{font-weight:600}.drop span{color:var(--mute);font-size:14px}
+.drop.small{min-height:0;padding:12px}
+.drop.small span{display:none}
+
+label.f{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px}
+h2+label.f{margin-top:0}
+select,input[type=number],input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 10px;width:100%}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:15px;min-width:44px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:12px;background:var(--chip);margin:0 0 16px}
+.tabs button{font:inherit;font-weight:600;font-size:15px;height:40px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chk{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--mat)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ghost{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;height:36px;padding:0 12px;cursor:pointer}
+.ghost:hover{background:var(--chip)}
+.go{font:inherit;font-weight:600;font-size:16px;height:48px;padding:0 22px;border:0;border-radius:12px;background:var(--acc);color:var(--acc-ink);cursor:pointer;white-space:nowrap}
+.go:disabled{opacity:.45;cursor:not-allowed}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.note a,.lead a{color:inherit}
+.file{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--chip)}
+.file>div{flex:1}
+.file b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file small{color:var(--mute);font-size:13px}
+
+.mat{background:var(--mat);border-radius:16px;padding:clamp(14px,2.5vw,24px);min-height:360px;color:#d6e6ea;
+background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:24px 24px}
+.mathead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;font-size:14px}
+.mathead b{color:#fff;font-weight:600}
+.empty{display:grid;place-items:center;min-height:300px;text-align:center;color:#cfe1e5;font-size:15px}
+
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.mat .thumbs{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.th{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.th .pic{position:relative;aspect-ratio:1;background:#fff;overflow:hidden}
+.th .pic>*{position:absolute;inset:0;margin:auto;display:block;width:auto;height:auto;max-width:calc(100% - 12px);max-height:calc(100% - 12px);pointer-events:none}
+.th .pic img,.th .pic canvas{box-shadow:0 0 0 1px rgba(0,0,0,.1)}
+.th .n{position:absolute;z-index:1;top:4px;left:4px;background:var(--mat);color:#fff;font-size:12px;border-radius:6px;padding:0 6px}
+.th .tag{position:absolute;z-index:1;top:4px;right:4px;color:#fff;font-size:11px;font-weight:600;line-height:18px;border-radius:6px;padding:0 6px}
+.th .cap{display:block;padding:2px 8px 0;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .bar{display:flex}
+.th .bar button{flex:1;border:0;background:transparent;color:var(--ink);height:34px;font-size:15px;cursor:pointer;padding:0}
+.th .bar button:hover{background:var(--chip)}
+.th:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.th-hole{opacity:.3;outline:2px dashed var(--acc);outline-offset:-2px}
+.th-float{position:fixed;left:0;top:0;z-index:60;margin:0;pointer-events:none;opacity:.95;box-shadow:0 16px 32px rgba(0,0,0,.3)}
+body.th-dragging,body.th-dragging .th{cursor:grabbing}
+
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:flex-end;z-index:5}
+.dock .msg{flex:1;font-size:14px;color:var(--mute)}
+.dock .msg.bad{color:var(--bad)}
+button:focus-visible,select:focus-visible,input:focus-visible,.drop:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (max-width:600px){.dock .msg{font-size:13px}.go{padding:0 16px}}

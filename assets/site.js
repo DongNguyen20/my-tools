@@ -14,6 +14,42 @@
       color: '#0f4c5c',
       icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="6" width="4.5" height="5" rx=".8"/><rect x="12.5" y="6" width="4.5" height="5" rx=".8"/><rect x="7" y="13" width="4.5" height="5" rx=".8"/><rect x="12.5" y="13" width="4.5" height="5" rx=".8"/>',
     },
+    {
+      slug: 'word-sang-pdf',
+      name: 'Word sang PDF',
+      short: 'File .docx thành PDF',
+      desc: 'Mở file Word (.docx), xem trước từng trang rồi lưu thành PDF, chữ vẫn bôi đen và tìm kiếm được.',
+      tags: ['Word', 'PDF', 'Chuyển đổi'],
+      color: '#1d4ed8',
+      icon: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M13 3v5h5v3"/><path d="M8 13h4M8 17h2"/><path d="M15 18h6m-2.5-2.5L21 18l-2.5 2.5"/>',
+    },
+    {
+      slug: 'pdf-sang-word',
+      name: 'PDF sang Word',
+      short: 'PDF thành file .docx sửa được',
+      desc: 'Lấy chữ trong PDF ra file Word để sửa (giữ đậm, nghiêng, cỡ chữ, căn lề), hoặc giữ nguyên hình từng trang.',
+      tags: ['PDF', 'Word', 'Chuyển đổi'],
+      color: '#b42318',
+      icon: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v5h5v2"/><path d="M8 13h5M8 17h2"/><path d="m14.5 21 .8-3.3 4.4-4.4 2.5 2.5-4.4 4.4z"/>',
+    },
+    {
+      slug: 'anh-pdf',
+      name: 'Ảnh ↔ PDF',
+      short: 'Ảnh thành PDF, PDF thành ảnh',
+      desc: 'Gộp nhiều ảnh JPG, PNG thành một file PDF, hoặc tách từng trang PDF ra ảnh JPG/PNG, tải lẻ hoặc cả file .zip.',
+      tags: ['Ảnh', 'PDF', 'JPG', 'PNG', 'Chuyển đổi'],
+      color: '#6d28d9',
+      icon: '<rect x="3" y="4" width="12" height="12" rx="2"/><path d="m3 13 3.5-3.5 3 3 2-2L15 14"/><circle cx="11" cy="7.5" r="1"/><path d="M18 8h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-1"/>',
+    },
+    {
+      slug: 'gop-tach-pdf',
+      name: 'Gộp / tách PDF',
+      short: 'Gộp, sắp xếp, xoay, tách trang',
+      desc: 'Gộp nhiều file PDF, kéo thả sắp xếp lại trang, xoay hoặc xoá trang, tách ra từng trang hay theo khoảng trang.',
+      tags: ['PDF', 'Gộp', 'Tách'],
+      color: '#c2410c',
+      icon: '<rect x="8" y="3" width="12" height="15" rx="2"/><path d="M16 21H6a2 2 0 0 1-2-2V7"/><path d="M11.5 8h5M11.5 12h5"/>',
+    },
   ];
 
   const svg = (inner, size = 24, cls = '') =>
@@ -62,7 +98,8 @@
 .tk-all{display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding:12px 10px 6px;border-top:1px solid var(--tk-line);color:var(--tk-brand);text-decoration:none;font-weight:600;font-size:14px}
 .tk-all:hover{text-decoration:underline}
 @media (max-width:560px){.tk-in-tool .tk-name,.tk-btn-t{display:none}.tk-btn{padding:0 10px}}
-@media (prefers-reduced-motion:reduce){.tk-btn .tk-caret{transition:none}}`;
+@media (prefers-reduced-motion:reduce){.tk-btn .tk-caret{transition:none}}
+@media print{.tk-bar{display:none!important}}`;
 
   function injectHead() {
     const style = document.createElement('style');

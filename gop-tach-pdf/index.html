@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gộp / tách PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/tool.css">
+<script src="/assets/site.js" defer></script>
+<style>
+.files{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.files li{display:flex;align-items:center;gap:10px;font-size:14px}
+.files .key{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:7px;color:#fff;font-weight:700;font-size:13px}
+.files .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files small{color:var(--mute);white-space:nowrap}
+.files button{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--mute);cursor:pointer;font-size:15px}
+.files button:hover{background:var(--chip);color:var(--ink)}
+.mat .ghost{color:#fff;border-color:rgba(255,255,255,.35)}
+.mat .ghost:hover{background:rgba(255,255,255,.1)}
+.th .pic canvas{transition:transform .15s}
+.th .pic>.loading{width:60%;height:80%;max-width:none;max-height:none;background:#f1f4f4;border-radius:2px}
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>Gộp / tách PDF</h1>
+    <p class="lead">Gộp nhiều file PDF, sắp xếp lại trang, xoay, xoá trang, hoặc tách ra thành nhiều file.</p>
+  </header>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="panel">
+        <h2>1. Chọn file PDF</h2>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file PDF">
+          <b>Chạm để chọn file PDF</b>
+          <span>hoặc kéo thả vào đây · chọn được nhiều file</span>
+        </div>
+        <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+        <ul class="files" id="files"></ul>
+      </section>
+      <section class="panel">
+        <h2>2. Xuất ra</h2>
+        <div class="seg" id="outSeg">
+          <button data-v="merge" aria-pressed="true">Một file PDF</button>
+          <button data-v="each" aria-pressed="false">Mỗi trang một file</button>
+          <button data-v="ranges" aria-pressed="false">Theo khoảng trang</button>
+        </div>
+        <div id="rangeBox" hidden>
+          <label class="f" for="ranges">Khoảng trang</label>
+          <input type="text" id="ranges" placeholder="Ví dụ: 1-3, 5, 8-" autocomplete="off" inputmode="numeric">
+          <p class="note">Theo số thứ tự ở góc trái mỗi trang. Mỗi khoảng thành một file; “8-” là từ trang 8 đến hết.</p>
+        </div>
+        <p class="note" id="outNote"></p>
+        <label class="f" for="outName">Tên file</label>
+        <input type="text" id="outName" value="tai-lieu" autocomplete="off">
+      </section>
+    </div>
+
+    <section class="mat" aria-label="Các trang">
+      <div class="mathead"><span>Thứ tự trang · kéo thả để đổi chỗ</span><b id="summary"></b></div>
+      <div class="thumbs" id="pages" role="list" aria-label="Các trang theo thứ tự xuất"></div>
+      <div class="empty" id="empty">Thêm file PDF để thấy các trang ở đây.</div>
+      <div class="row" id="matTools" hidden style="margin-top:14px">
+        <button class="ghost" id="more">+ Thêm PDF</button>
+        <button class="ghost" id="restore">Khôi phục thứ tự gốc</button>
+        <button class="ghost" id="clear">Xoá tất cả</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="dock">
+  <div class="msg" id="msg">Chưa có file nào.</div>
+  <button class="go" id="go" disabled>Tải PDF</button>
+</div>
+
+<script type="module">
+import {
+  $, esc, setupDrop, statusLine, baseName, fmtSize, download, tick, isPdf, makeSortable,
+  loadPdfLib, loadJSZip, openPdf, renderPage, pdfError,
+} from '/assets/kit.js';
+
+const say = statusLine($('#msg'));
+const COLORS = ['#0f766e', '#c2410c', '#6d28d9', '#be123c', '#1d4ed8', '#4d7c0f', '#a16207', '#0e7490'];
+const S = { files: [], pages: [], out: 'merge', busy: false };
+let fileSeq = 0;
+let pageSeq = 0;
+const NOTES = {
+  merge: 'Tất cả trang theo thứ tự đang xếp thành một file PDF.',
+  each: 'Mỗi trang thành một file PDF riêng, tải về trong một file .zip.',
+  ranges: '',
+};
+
+const keyOf = n => (n < 26 ? String.fromCharCode(65 + n) : `${String.fromCharCode(65 + Math.floor(n / 26) - 1)}${String.fromCharCode(65 + (n % 26))}`);
+
+$('#outSeg').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  for (const b of $('#outSeg').children) b.setAttribute('aria-pressed', String(b === button));
+  S.out = button.dataset.v;
+  refresh();
+});
+$('#ranges').addEventListener('input', refresh);
+
+setupDrop({ drop: $('#drop'), input: $('#file'), accept: isPdf, onFiles: addFiles, onReject: () => say('Hãy chọn file PDF.', true) });
+$('#more').addEventListener('click', () => $('#file').click());
+$('#clear').addEventListener('click', () => {
+  S.files.forEach(f => f.pdf.destroy());
+  S.files = [];
+  S.pages = [];
+  drawFiles();
+  drawPages();
+});
+$('#restore').addEventListener('click', () => {
+  const fileOrder = S.files.map(f => f.key);
+  S.pages.sort((a, b) => fileOrder.indexOf(a.file) - fileOrder.indexOf(b.file) || a.index - b.index);
+  S.pages.forEach(p => { p.rot = 0; });
+  drawPages();
+});
+
+async function addFiles(list) {
+  for (const file of list) {
+    say(`Đang mở ${file.name}…`);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const pdf = await openPdf(bytes);
+      const n = fileSeq++;
+      const entry = { key: keyOf(n), color: COLORS[n % COLORS.length], name: file.name, size: file.size, bytes, pdf };
+      S.files.push(entry);
+      for (let i = 0; i < pdf.numPages; i++) S.pages.push({ id: String(++pageSeq), file: entry.key, index: i, rot: 0, canvas: null });
+      if (S.files.length === 1) $('#outName').value = baseName(file.name);
+      drawFiles();
+      drawPages();
+    } catch (error) {
+      say(`${file.name}: ${pdfError(error)}`, true);
+    }
+  }
+  if (S.files.length > 1 && !/-gop$/.test($('#outName').value)) $('#outName').value = `${baseName(S.files[0].name)}-gop`;
+  renderMissing();
+}
+
+/** Render the thumbnails that are still blank, one at a time. */
+let rendering = false;
+async function renderMissing() {
+  if (rendering) return;
+  rendering = true;
+  for (;;) {
+    const p = S.pages.find(x => !x.canvas && !x.failed);
+    if (!p) break;
+    const file = S.files.find(f => f.key === p.file);
+    if (!file) { p.failed = true; continue; }
+    try {
+      const page = await file.pdf.getPage(p.index + 1);
+      const base = page.getViewport({ scale: 1 });
+      p.canvas = await renderPage(page, Math.min(2, (240 / Math.max(base.width, base.height)) * (devicePixelRatio || 1)));
+      const holder = document.querySelector(`#pages [data-id="${p.id}"] .pic`);
+      if (holder) { holder.replaceChildren(p.canvas); p.canvas.style.transform = `rotate(${p.rot}deg)`; }
+    } catch { p.failed = true; }
+  }
+  rendering = false;
+}
+
+function drawFiles() {
+  $('#files').innerHTML = S.files.map(f => {
+    const count = S.pages.filter(p => p.file === f.key).length;
+    return `<li><span class="key" style="background:${f.color}">${f.key}</span><span class="nm" title="${esc(f.name)}">${esc(f.name)}</span>
+      <small>${count}/${f.pdf.numPages} trang</small><button data-key="${f.key}" aria-label="Bỏ file ${esc(f.name)}">✕</button></li>`;
+  }).join('');
+  $('#drop').classList.toggle('small', S.files.length > 0);
+}
+$('#files').addEventListener('click', event => {
+  const button = event.target.closest('button[data-key]');
+  if (!button) return;
+  const file = S.files.find(f => f.key === button.dataset.key);
+  file.pdf.destroy();
+  S.files = S.files.filter(f => f !== file);
+  S.pages = S.pages.filter(p => p.file !== file.key);
+  drawFiles();
+  drawPages();
+});
+
+const sorter = makeSortable($('#pages'), {
+  onEnd: ids => { S.pages.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); drawPages(); },
+});
+$('#pages').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const p = S.pages.find(x => x.id === button.dataset.id);
+  if (!p) return;
+  if (button.dataset.a === 'rot') p.rot = (p.rot + 90) % 360;
+  if (button.dataset.a === 'del') S.pages = S.pages.filter(x => x !== p);
+  drawFiles();
+  drawPages();
+});
+
+function drawPages() {
+  if (sorter.busy()) return;
+  const grid = $('#pages');
+  const colorOf = Object.fromEntries(S.files.map(f => [f.key, f.color]));
+  grid.replaceChildren(...S.pages.map((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'th';
+    card.dataset.id = p.id;
+    card.tabIndex = 0;
+    card.setAttribute('role', 'listitem');
+    card.setAttribute('aria-label', `Trang ${i + 1}: file ${p.file}, trang ${p.index + 1}. Kéo thả hoặc dùng phím mũi tên trái phải để đổi chỗ.`);
+    card.innerHTML = `<span class="n">${i + 1}</span><span class="tag" style="background:${colorOf[p.file]}">${p.file}·${p.index + 1}</span>
+      <div class="pic"><span class="loading"></span></div>
+      <div class="bar"><button data-a="rot" data-id="${p.id}" aria-label="Xoay trang ${i + 1}">⟳</button><button data-a="del" data-id="${p.id}" aria-label="Xoá trang ${i + 1}">✕</button></div>`;
+    if (p.canvas) {
+      p.canvas.style.transform = `rotate(${p.rot}deg)`;
+      card.querySelector('.pic').replaceChildren(p.canvas);
+    }
+    return card;
+  }));
+  const n = S.pages.length;
+  $('#empty').hidden = n > 0;
+  $('#matTools').hidden = S.files.length === 0;
+  $('#summary').textContent = n ? `${n} trang` : '';
+  refresh();
+}
+
+/** "1-3, 5, 8-" → [[0,1,2],[4],[7..n-1]] (0-based, current order). */
+function parseRanges(text, n) {
+  const groups = [];
+  for (const part of text.split(/[,;\s]+/).filter(Boolean)) {
+    const m = part.match(/^(\d+)?(?:(-)(\d+)?)?$/);
+    if (!m || (!m[1] && !m[3])) throw new Error(`“${part}” không phải khoảng trang hợp lệ`);
+    const from = m[1] ? Number(m[1]) : 1;
+    const to = m[2] ? (m[3] ? Number(m[3]) : n) : from;
+    if (from < 1 || to > n || from > to) throw new Error(`Khoảng “${part}” vượt quá ${n} trang`);
+    groups.push(Array.from({ length: to - from + 1 }, (_, k) => from - 1 + k));
+  }
+  if (!groups.length) throw new Error('Hãy nhập khoảng trang, ví dụ 1-3, 5');
+  return groups;
+}
+
+function plan() {
+  const n = S.pages.length;
+  if (!n) return { groups: [], error: '' };
+  if (S.out === 'merge') return { groups: [S.pages.map((_, i) => i)] };
+  if (S.out === 'each') return { groups: S.pages.map((_, i) => [i]) };
+  try { return { groups: parseRanges($('#ranges').value, n) }; } catch (error) { return { groups: [], error: error.message }; }
+}
+
+function refresh() {
+  $('#rangeBox').hidden = S.out !== 'ranges';
+  const { groups, error } = plan();
+  $('#outNote').textContent = S.out === 'ranges'
+    ? (groups.length ? `${groups.length} file: ${groups.map(g => (g.length > 1 ? `${g[0] + 1}–${g[g.length - 1] + 1}` : g[0] + 1)).join(', ')}` : '')
+    : NOTES[S.out];
+  $('#go').textContent = groups.length > 1 ? `Tải ${groups.length} file (.zip)` : 'Tải PDF';
+  $('#go').disabled = S.busy || !groups.length;
+  if (!S.pages.length) say(S.files.length ? 'Không còn trang nào.' : 'Chưa có file nào.');
+  else if (error && $('#ranges').value.trim()) say(error, true);
+  else say(`${S.files.length} file · ${S.pages.length} trang`);
+}
+
+async function buildPdf(PDFLib, sources, pages) {
+  const out = await PDFLib.PDFDocument.create();
+  for (const p of pages) {
+    const [copy] = await out.copyPages(sources.get(p.file), [p.index]);
+    if (p.rot) copy.setRotation(PDFLib.degrees((copy.getRotation().angle + p.rot) % 360));
+    out.addPage(copy);
+  }
+  return out.save();
+}
+
+$('#go').addEventListener('click', async () => {
+  const { groups } = plan();
+  if (S.busy || !groups.length) return;
+  S.busy = true;
+  $('#go').disabled = true;
+  try {
+    const PDFLib = await loadPdfLib();
+    const sources = new Map();
+    for (const f of S.files) {
+      if (!S.pages.some(p => p.file === f.key)) continue;
+      const doc = await PDFLib.PDFDocument.load(f.bytes, { ignoreEncryption: true });
+      if (doc.isEncrypted) throw new Error(`${f.name} bị khoá (mã hoá) nên không chỉnh được`);
+      sources.set(f.key, doc);
+    }
+    const name = baseName($('#outName').value);
+    const width = String(S.pages.length).length;
+    const label = g => (g.length > 1 ? `${String(g[0] + 1).padStart(width, '0')}-${String(g[g.length - 1] + 1).padStart(width, '0')}` : String(g[0] + 1).padStart(width, '0'));
+    let blob;
+    let fileName;
+    if (groups.length === 1) {
+      say('Đang tạo PDF…');
+      blob = new Blob([await buildPdf(PDFLib, sources, groups[0].map(i => S.pages[i]))], { type: 'application/pdf' });
+      fileName = `${name}.pdf`;
+    } else {
+      const JSZip = await loadJSZip();
+      const zip = new JSZip();
+      for (let k = 0; k < groups.length; k++) {
+        say(`Đang tạo file ${k + 1}/${groups.length}…`);
+        await tick();
+        zip.file(`${name}-trang-${label(groups[k])}.pdf`, await buildPdf(PDFLib, sources, groups[k].map(i => S.pages[i])));
+      }
+      blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      fileName = `${name}.zip`;
+    }
+    download(fileName, blob);
+    S.busy = false;
+    refresh();
+    say(`Đã tạo ${fileName} (${fmtSize(blob.size)}).`);
+  } catch (error) {
+    S.busy = false;
+    refresh();
+    say(pdfError(error), true);
+  }
+});
+
+drawPages();
+</script>
+</body>
+</html>
