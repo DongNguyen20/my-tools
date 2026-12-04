@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tools · Công cụ nhỏ chạy ngay trên trình duyệt</title>
-<meta name="description" content="Những công cụ nhỏ, miễn phí, chạy ngay trên trình duyệt. File được xử lý trên máy bạn, không tải lên máy chủ.">
+<meta name="description" content="Những công cụ nhỏ dùng ngay trên trình duyệt.">
 <meta name="theme-color" content="#0f4c5c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,8 +24,6 @@ a{color:inherit}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;
   -webkit-mask-image:radial-gradient(ellipse 70% 80% at 50% 0%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 70% 80% at 50% 0%,#000 30%,transparent 75%);opacity:.7}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 20px;padding:6px 14px 6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:500;color:var(--mute)}
-.eyebrow i{width:8px;height:8px;border-radius:50%;background:#22a06b;box-shadow:0 0 0 4px color-mix(in srgb,#22a06b 20%,transparent)}
 h1{margin:0;max-width:16ch;font-size:clamp(36px,6.4vw,68px);line-height:1.04;letter-spacing:-.035em;font-weight:800;text-wrap:balance}
 h1 em{font-style:normal;color:var(--brand);background:linear-gradient(transparent 70%,color-mix(in srgb,var(--acc) 30%,transparent) 70%)}
 .lead{max-width:56ch;margin:20px 0 32px;font-size:clamp(17px,2vw,19px);color:var(--mute);text-wrap:pretty}
@@ -58,13 +56,6 @@ h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
 .soon a{color:var(--brand);font-weight:600}
 #tool-empty{margin:8px 0 0;padding:32px;border:1px dashed var(--line);border-radius:20px;text-align:center;color:var(--mute)}
 
-/* features */
-.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin:clamp(48px,8vw,88px) 0 0;padding:0;list-style:none}
-.feats li{display:flex;gap:14px;align-items:flex-start}
-.feats .fi{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--brand)}
-.feats b{display:block;font-weight:600}
-.feats span{display:block;color:var(--mute);font-size:15px}
-
 footer{margin-top:clamp(48px,8vw,88px);padding:24px 0 32px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
 footer a{color:var(--ink);font-weight:500}
@@ -76,9 +67,8 @@ footer a{color:var(--ink);font-weight:500}
 <main>
   <section class="hero">
     <div class="wrap">
-      <p class="eyebrow"><i></i>Miễn phí · Không cần đăng ký</p>
       <h1>Công cụ nhỏ cho việc <em>hằng ngày</em></h1>
-      <p class="lead">Mở là dùng ngay trên trình duyệt, cả trên điện thoại. File của bạn được xử lý ngay trên máy, không tải lên máy chủ nào.</p>
+      <p class="lead">Mở là dùng ngay trên trình duyệt, cả trên điện thoại.</p>
       <div class="search" role="search">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="tool-search" type="search" placeholder="Tìm công cụ, ví dụ: ảnh, pdf…" aria-label="Tìm công cụ" autocomplete="off">
@@ -91,15 +81,6 @@ footer a{color:var(--ink);font-weight:500}
     <div class="sechead"><h2 id="list-h">Tất cả công cụ</h2><span id="tool-count"></span></div>
     <ul class="grid" id="tool-list"><li class="soon"><b>Sắp có thêm</b>Các công cụ mới sẽ xuất hiện ở đây.<a href="https://github.com/DongNguyen20/my-tools" target="_blank" rel="noopener">Xem mã nguồn trên GitHub</a></li></ul>
     <p id="tool-empty" hidden>Không có công cụ nào khớp “<q></q>”. Thử từ khoá khác nhé.</p>
-
-    <ul class="feats">
-      <li><span class="fi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
-        <div><b>Riêng tư</b><span>Ảnh và file không rời khỏi máy bạn.</span></div></li>
-      <li><span class="fi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>
-        <div><b>Không cần cài đặt</b><span>Mở link là dùng, không tài khoản.</span></div></li>
-      <li><span class="fi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
-        <div><b>Dùng tốt trên điện thoại</b><span>Giao diện gọn, chạm và kéo thả dễ dàng.</span></div></li>
-    </ul>
   </section>
 </main>
 <footer>
