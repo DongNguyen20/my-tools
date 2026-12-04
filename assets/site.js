@@ -4,11 +4,24 @@
 // The home page renders its cards from TOOLS too, so a new tool = one entry below.
 (() => {
 
-  // Groups shown in the menu and on the home page, in this order. Each tool names its group with `cat`.
+  // Groups shown in the menu and on the home page, in this order. A tool joins a group with `cat: '<id>'`.
+  // `desc` describes the whole group (not today's tools), so new tools fit without rewording it.
   const CATS = [
-    { id: 'convert', name: 'Chuyển đổi file', desc: 'Đổi qua lại giữa Word và PDF' },
-    { id: 'pdf', name: 'Chỉnh sửa PDF', desc: 'Gộp, tách, sắp xếp, xoay trang' },
-    { id: 'image', name: 'Ảnh & in ấn', desc: 'Xếp ảnh lên giấy để in' },
+    {
+      id: 'convert', name: 'Chuyển đổi file', color: '#1d4ed8',
+      desc: 'Đổi file từ định dạng này sang định dạng khác',
+      icon: '<path d="M4 8h14l-4-4"/><path d="M20 16H6l4 4"/>',
+    },
+    {
+      id: 'pdf', name: 'Chỉnh sửa PDF', color: '#c2410c',
+      desc: 'Sắp xếp, gộp, tách và sửa trang trong file PDF',
+      icon: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+    },
+    {
+      id: 'image', name: 'Ảnh & in ấn', color: '#0f4c5c',
+      desc: 'Ghép, chỉnh và chuẩn bị ảnh để in',
+      icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>',
+    },
   ];
 
   const TOOLS = [
@@ -94,7 +107,12 @@
 .tk-pop{position:absolute;right:0;top:calc(100% + 8px);width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 84px);overflow-y:auto;overscroll-behavior:contain;padding:8px;background:var(--tk-bg);color:var(--tk-ink);border:1px solid var(--tk-line);border-radius:16px;box-shadow:0 18px 48px rgba(10,30,35,.2)}
 .tk-pop[hidden]{display:none}
 .tk-pop .tk-pop-h:first-child{margin-top:6px}
-.tk-pop-h{margin:14px 10px 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tk-mute)}
+.tk-pop ul+.tk-pop-h{padding-top:12px;border-top:1px solid var(--tk-line)}
+.tk-pop-h{display:flex;align-items:center;gap:8px;margin:14px 10px 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tk-mute)}
+.tk-pop-h svg{flex:none;color:var(--tk-c)}
+@media (prefers-color-scheme:dark){.tk-pop-h svg{color:color-mix(in srgb,var(--tk-c) 45%,#fff)}}
+.tk-pop-h span{margin-left:auto;font-weight:500;letter-spacing:0}
+.tk-pop li+li{margin-top:2px}
 .tk-pop ul{list-style:none;margin:0;padding:0}
 .tk-pop li a{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;color:inherit;text-decoration:none}
 .tk-pop li a:hover,.tk-pop li a[aria-current=page]{background:var(--tk-hover)}
@@ -129,7 +147,7 @@
         <span><b>${tool.name}</b><small>${tool.short}</small></span>
         ${tool === current ? '<span class="tk-now">Đang mở</span>' : ''}</a></li>`;
     const groups = grouped().map(({ cat, tools }) =>
-      `<p class="tk-pop-h" id="tk-g-${cat.id}">${cat.name}</p><ul aria-labelledby="tk-g-${cat.id}">${tools.map(item).join('')}</ul>`).join('');
+      `<p class="tk-pop-h" id="tk-g-${cat.id}" style="--tk-c:${cat.color}">${svg(cat.icon, 16)}${cat.name}<span>${tools.length}</span></p><ul aria-labelledby="tk-g-${cat.id}">${tools.map(item).join('')}</ul>`).join('');
     nav.innerHTML = `
       <a class="tk-home" href="/"${current ? ' aria-label="Về trang chủ Tools"' : ''}>
         ${current ? svg(ICON.back, 20, 'tk-chev') : ''}${LOGO}<span class="tk-name">Tools</span></a>
@@ -156,11 +174,10 @@
 
   function card(tool) {
     return `<li><a class="card" href="/${tool.slug}/" style="--c:${tool.color}">
-      <span class="card-ico">${svg(tool.icon, 26)}</span>
+      <span class="card-top"><span class="card-ico">${svg(tool.icon, 22)}</span><span class="card-arrow">${svg(ICON.arrow, 18)}</span></span>
       <span class="card-name">${tool.name}</span>
       <span class="card-desc">${tool.desc}</span>
-      <span class="card-tags">${tool.tags.map(tag => `<span>${tag}</span>`).join('')}</span>
-      <span class="card-go">Mở công cụ ${svg(ICON.arrow, 18)}</span></a></li>`;
+      <span class="card-short">${tool.short}</span></a></li>`;
   }
 
   function home() {
@@ -169,38 +186,45 @@
     const input = document.getElementById('tool-search');
     const count = document.getElementById('tool-count');
     const empty = document.getElementById('tool-empty');
-    const chips = document.getElementById('tool-cats');
+    const cats = document.getElementById('tool-cats');
     const catName = Object.fromEntries(CATS.map(cat => [cat.id, cat.name]));
     const index = TOOLS.map(tool => ({ tool, key: fold([tool.name, tool.desc, catName[tool.cat], ...tool.tags].join(' ')) }));
     let only = ''; // selected category, '' = all
+    if (input.dataset.short && matchMedia('(max-width: 600px)').matches) input.placeholder = input.dataset.short;
 
-    chips.innerHTML = [{ id: '', name: 'Tất cả', n: TOOLS.length }, ...grouped().map(({ cat, tools }) => ({ ...cat, n: tools.length }))]
-      .map(cat => `<button type="button" data-cat="${cat.id}" aria-pressed="${cat.id === only}">${cat.name}<span>${cat.n}</span></button>`).join('');
-    chips.addEventListener('click', event => {
-      const chip = event.target.closest('button');
-      if (!chip) return;
-      only = chip.dataset.cat;
-      chips.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === chip)));
+    cats.innerHTML = [{ id: '', name: 'Tất cả', n: TOOLS.length, icon: ICON.grid }, ...grouped().map(({ cat, tools }) => ({ ...cat, n: tools.length }))]
+      .map(cat => `<button type="button" data-cat="${cat.id}" aria-pressed="${cat.id === only}"${cat.color ? ` style="--c:${cat.color}"` : ''}>
+        ${svg(cat.icon, 18)}<span>${cat.name}</span><span class="n">${cat.n}</span></button>`).join('');
+    cats.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      only = button.dataset.cat;
+      cats.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
       draw();
+      // scrolled past the list? bring its top back under the sticky bars
+      if (list.getBoundingClientRect().top < 0) list.parentElement.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
 
     const draw = () => {
-      const query = fold(input.value.trim());
+      const text = input.value.trim();
+      const query = fold(text);
       const hits = index
         .filter(item => !query || query.split(/\s+/).every(word => item.key.includes(word)))
         .map(item => item.tool)
         .filter(tool => !only || tool.cat === only);
       list.innerHTML = grouped(hits).map(({ cat, tools }) => `
-        <section class="group" aria-labelledby="g-${cat.id}">
-          <div class="group-h"><h3 id="g-${cat.id}">${cat.name}</h3><span>${cat.desc}</span></div>
+        <section class="group" aria-labelledby="g-${cat.id}" style="--c:${cat.color}">
+          <div class="group-h"><h2 id="g-${cat.id}">${svg(cat.icon, 20)}${cat.name}</h2><p>${cat.desc}</p></div>
           <ul class="grid">${tools.map(card).join('')}</ul>
         </section>`).join('');
-      const pool = only ? TOOLS.filter(tool => tool.cat === only).length : TOOLS.length;
-      count.textContent = hits.length === pool ? `${pool} công cụ` : `${hits.length} / ${pool} công cụ`;
+      count.hidden = !text || !hits.length;
+      count.textContent = `${hits.length} kết quả cho “${text}”${only ? ` trong ${catName[only]}` : ''}`;
       empty.hidden = hits.length > 0;
-      empty.querySelector('q').textContent = input.value.trim();
+      empty.querySelector('q').textContent = text;
     };
     input.addEventListener('input', draw);
+    input.addEventListener('keydown', event => { if (event.key === 'Escape' && input.value) { input.value = ''; draw(); } });
+    document.getElementById('tool-reset').addEventListener('click', () => { input.value = ''; draw(); input.focus(); });
     document.addEventListener('keydown', event => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey) { event.preventDefault(); input.focus(); }
