@@ -252,17 +252,18 @@
     const words = text => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
     const index = TOOLS.map(tool => ({ tool, words: words([tool.name, tool.short, tool.desc, catName[tool.cat], ...tool.tags].join(' ')) }));
     const matches = (item, query) => query.every(q => item.words.some(word => word.startsWith(q)));
-    const fromHash = () => groups.find(group => `#${group.cat.id}` === location.hash)?.cat.id;
-    let chosen = fromHash() || groups[0].cat.id; // tab picked by the user
-    let active = chosen; // tab shown (a search may show another one)
+    const ALL = 'all'; // the "Tất cả" tab, the default; it has no hash
+    const fromHash = () => groups.find(group => `#${group.cat.id}` === location.hash)?.cat.id || ALL;
+    let chosen = fromHash(); // tab picked by the user
+    let active = chosen;
 
-    tabs.innerHTML = groups.map(({ cat, tools }) => `<button type="button" role="tab" id="tab-${cat.id}" data-cat="${cat.id}" aria-controls="tool-list" style="--c:${cat.color}">
+    tabs.innerHTML = [{ cat: { id: ALL, name: 'Tất cả', icon: ICON.grid, color: '' }, tools: TOOLS }, ...groups].map(({ cat, tools }) => `<button type="button" role="tab" id="tab-${cat.id}" data-cat="${cat.id}" aria-controls="tool-list"${cat.color ? ` style="--c:${cat.color}"` : ''}>
         ${svg(cat.icon, 18)}<span>${cat.name}</span><span class="n">${tools.length}</span></button>`).join('');
     const buttons = [...tabs.querySelectorAll('[role=tab]')];
 
     const select = (id, { focus = false, remember = true } = {}) => {
       chosen = id;
-      if (remember) history.replaceState(history.state, '', `${location.pathname}${location.search}#${id}`);
+      if (remember) history.replaceState(history.state, '', `${location.pathname}${location.search}${id === ALL ? '' : `#${id}`}`);
       draw();
       const button = buttons.find(b => b.dataset.cat === id);
       button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -281,7 +282,7 @@
       event.preventDefault();
       select(buttons[(to + buttons.length) % buttons.length].dataset.cat, { focus: true });
     });
-    addEventListener('hashchange', () => { const id = fromHash(); if (id && id !== chosen) select(id, { remember: false }); });
+    addEventListener('hashchange', () => { const id = fromHash(); if (id !== chosen) select(id, { remember: false }); });
 
     const draw = () => {
       const text = input.value.trim();
@@ -289,8 +290,8 @@
       const searching = query.length > 0;
       const hits = index.filter(item => !searching || matches(item, query)).map(item => item.tool);
       const per = Object.fromEntries(groups.map(({ cat }) => [cat.id, hits.filter(tool => tool.cat === cat.id)]));
-      active = chosen;
-      tabs.classList.toggle('searching', searching);
+      per[ALL] = hits;
+      active = searching ? ALL : chosen; // search results always cover every group
       for (const button of buttons) {
         const id = button.dataset.cat;
         const on = id === active;
@@ -301,12 +302,13 @@
       }
       list.setAttribute('aria-labelledby', `tab-${active}`);
       list.hidden = !hits.length;
-      if (searching) {
-        // results from every group at once, under the group's name
-        list.innerHTML = `<p class="tab-desc"><span>${hits.length} kết quả cho “${esc(text)}”</span></p>` +
-          grouped(hits).map(({ cat, tools }) => `
-            <p class="res-h" style="--c:${cat.color}">${svg(cat.icon, 16)}${cat.name}</p>
-            <ul class="grid">${tools.map(card).join('')}</ul>`).join('');
+      if (searching || active === ALL) {
+        // "Tất cả" and search results: one list, A to Z (Vietnamese order)
+        const head = searching ? `${hits.length} kết quả cho “${esc(text)}”` : 'Sắp xếp theo tên, A → Z';
+        const sorted = [...hits].sort((x, y) => x.name.localeCompare(y.name, 'vi', { sensitivity: 'base' }));
+        list.innerHTML = `
+          <p class="tab-desc"><span>${head}</span><span>${hits.length} công cụ</span></p>
+          <ul class="grid">${sorted.map(card).join('')}</ul>`;
       } else {
         const cat = CATS.find(c => c.id === active);
         list.innerHTML = `
