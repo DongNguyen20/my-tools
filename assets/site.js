@@ -232,7 +232,7 @@
   }
 
   function card(tool) {
-    return `<li><a class="card" href="/${tool.slug}/" style="--c:${tool.color}">
+    return `<li><a class="card" href="/${tool.slug}/" title="${esc(tool.desc)}" style="--c:${tool.color}">
       <span class="card-top"><span class="card-ico">${svg(tool.icon, 22)}</span><span class="card-arrow">${svg(ICON.arrow, 18)}</span></span>
       <span class="card-name">${tool.name}</span>
       <span class="card-desc">${tool.desc}</span>
