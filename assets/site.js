@@ -6,7 +6,7 @@
 
   // Groups shown in the menu and on the home page, in this order. Each tool names its group with `cat`.
   const CATS = [
-    { id: 'convert', name: 'Chuyển đổi file', desc: 'Đổi qua lại giữa Word, PDF và ảnh' },
+    { id: 'convert', name: 'Chuyển đổi file', desc: 'Đổi qua lại giữa Word và PDF' },
     { id: 'pdf', name: 'Chỉnh sửa PDF', desc: 'Gộp, tách, sắp xếp, xoay trang' },
     { id: 'image', name: 'Ảnh & in ấn', desc: 'Xếp ảnh lên giấy để in' },
   ];
@@ -41,16 +41,6 @@
       tags: ['PDF', 'Word'],
       color: '#b42318',
       icon: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v5h5v2"/><path d="M8 13h5M8 17h2"/><path d="m14.5 21 .8-3.3 4.4-4.4 2.5 2.5-4.4 4.4z"/>',
-    },
-    {
-      slug: 'anh-pdf',
-      cat: 'convert',
-      name: 'Ảnh ↔ PDF',
-      short: 'Ảnh thành PDF, PDF thành ảnh',
-      desc: 'Gộp nhiều ảnh JPG, PNG thành một file PDF, hoặc tách từng trang PDF ra ảnh JPG/PNG, tải lẻ hoặc cả file .zip.',
-      tags: ['Ảnh', 'PDF', 'JPG', 'PNG'],
-      color: '#6d28d9',
-      icon: '<rect x="3" y="4" width="12" height="12" rx="2"/><path d="m3 13 3.5-3.5 3 3 2-2L15 14"/><circle cx="11" cy="7.5" r="1"/><path d="M18 8h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-1"/>',
     },
     {
       slug: 'gop-tach-pdf',

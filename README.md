@@ -17,7 +17,6 @@ Các công cụ nhỏ dạng trang tĩnh (HTML/CSS/JS), deploy bằng Vercel. Kh
 | Ghép ảnh in giấy | Ảnh & in ấn | `/ghep-anh/` | Xếp nhiều ảnh lên một tờ giấy, xuất PDF hoặc Word |
 | Word sang PDF | Chuyển đổi file | `/word-sang-pdf/` | Hiển thị .docx (docx-preview) rồi in ra “Lưu dưới dạng PDF” |
 | PDF sang Word | Chuyển đổi file | `/pdf-sang-word/` | Lấy chữ thành đoạn văn sửa được, hoặc mỗi trang một hình |
-| Ảnh ↔ PDF | Chuyển đổi file | `/anh-pdf/` | Nhiều ảnh → 1 PDF; PDF → ảnh JPG/PNG (lẻ hoặc .zip). `#pdf-anh` mở tab thứ hai |
 | Gộp / tách PDF | Chỉnh sửa PDF | `/gop-tach-pdf/` | Gộp nhiều PDF, kéo thả sắp xếp, xoay, xoá trang, tách từng trang hoặc theo khoảng |
 
 ## Cấu trúc

@@ -54,7 +54,6 @@ export function setupDrop({ drop, input, accept = () => true, onFiles, onReject 
 }
 
 export const isPdf = file => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-export const isImage = file => file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|avif)$/i.test(file.name);
 
 /** Classic (UMD) script, loaded once. */
 const scripts = new Map();
@@ -129,37 +128,6 @@ export function canvasToBlob(canvas, type = 'image/jpeg', quality = 0.92) {
 }
 export async function canvasBytes(canvas, type, quality) {
   return new Uint8Array(await (await canvasToBlob(canvas, type, quality)).arrayBuffer());
-}
-
-/** Decode an image file honouring its EXIF orientation. */
-export async function decodeImage(file) {
-  try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* fall back */ }
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Không đọc được ảnh'));
-    image.src = url;
-  });
-}
-
-/** Draw `source` rotated by 0/90/180/270 and scaled so its long side is at most `max` px. */
-export function drawRotated(source, rotation = 0, max = Infinity, background = '#fff') {
-  const turned = rotation % 180 !== 0;
-  const width = turned ? source.height : source.width;
-  const height = turned ? source.width : source.height;
-  const k = Math.min(1, max / Math.max(width, height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(width * k));
-  canvas.height = Math.max(1, Math.round(height * k));
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = background;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.imageSmoothingQuality = 'high';
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate((rotation * Math.PI) / 180);
-  ctx.drawImage(source, (-source.width * k) / 2, (-source.height * k) / 2, source.width * k, source.height * k);
-  return canvas;
 }
 
 /* ---------------- drag to sort ---------------- */
