@@ -24,10 +24,14 @@
     },
   ];
 
+  // `input` (optional) lets the home page suggest the tool for dropped files and hand them over:
+  //   kind: a key of KINDS · many: takes several files at once · does(n): what it will do with n such files.
+  // The tool page must read its files from <input type="file" id="file"> (change event).
   const TOOLS = [
     {
       slug: 'ghep-anh',
       cat: 'image',
+      input: { kind: 'image', many: true, does: n => (n > 1 ? `Xếp ${n} ảnh lên giấy để in` : 'Đặt ảnh lên giấy để in') },
       name: 'Ghép ảnh in giấy',
       short: 'Xếp ảnh lên giấy, xuất PDF / Word',
       desc: 'Xếp nhiều ảnh lên một tờ A4, A3…, tự xoay cho hình to nhất, kéo thả để đổi thứ tự rồi xuất PDF hoặc Word để in và cắt.',
@@ -38,6 +42,7 @@
     {
       slug: 'word-sang-pdf',
       cat: 'convert',
+      input: { kind: 'docx', does: () => 'Lưu file Word thành PDF' },
       name: 'Word sang PDF',
       short: 'File .docx thành PDF',
       desc: 'Mở file Word (.docx), xem trước từng trang rồi lưu thành PDF, chữ vẫn bôi đen và tìm kiếm được.',
@@ -48,6 +53,7 @@
     {
       slug: 'pdf-sang-word',
       cat: 'convert',
+      input: { kind: 'pdf', does: () => 'Chuyển PDF sang Word để sửa chữ' },
       name: 'PDF sang Word',
       short: 'PDF thành file .docx sửa được',
       desc: 'Lấy chữ trong PDF ra file Word để sửa (giữ đậm, nghiêng, cỡ chữ, căn lề), hoặc giữ nguyên hình từng trang.',
@@ -58,6 +64,7 @@
     {
       slug: 'gop-tach-pdf',
       cat: 'pdf',
+      input: { kind: 'pdf', many: true, does: n => (n > 1 ? `Gộp ${n} file PDF thành một` : 'Tách, xoay, xoá hoặc sắp xếp lại trang') },
       name: 'Gộp / tách PDF',
       short: 'Gộp, sắp xếp, xoay, tách trang',
       desc: 'Gộp nhiều file PDF, kéo thả sắp xếp lại trang, xoay hoặc xoá trang, tách ra từng trang hay theo khoảng trang.',
@@ -74,6 +81,9 @@
     grid: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
     caret: '<path d="m6 9 6 6 6-6"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    upload: '<path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
   };
   const LOGO = '<svg class="tk-logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0f4c5c"/><rect x="8" y="8" width="7" height="7" rx="2" fill="#fff"/><rect x="17" y="8" width="7" height="7" rx="2" fill="#ff6b4a"/><rect x="8" y="17" width="7" height="7" rx="2" fill="#fff" opacity=".55"/><rect x="17" y="17" width="7" height="7" rx="2" fill="#fff"/></svg>';
 
@@ -83,6 +93,55 @@
   const grouped = (tools = TOOLS) => CATS
     .map(cat => ({ cat, tools: tools.filter(tool => tool.cat === cat.id) }))
     .filter(group => group.tools.length);
+
+  /* ---------------- file kinds, handing files from the home page to a tool ---------------- */
+  const KINDS = {
+    pdf: { name: 'PDF', test: f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name) },
+    docx: { name: 'Word', test: f => /\.docx$/i.test(f.name) || f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+    doc: { name: 'Word cũ (.doc)', test: f => /\.doc$/i.test(f.name) || f.type === 'application/msword' },
+    image: { name: 'ảnh', test: f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name) },
+  };
+  const kindOf = file => Object.keys(KINDS).find(kind => KINDS[kind].test(file)) || '';
+  const fmtSize = bytes => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+  const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  // Files are parked in IndexedDB (they never leave the device) and picked up by the tool page.
+  const HANDOFF = 'mo';
+  function store(mode, work) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('tools', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('handoff');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('handoff', mode);
+        const request = work(tx.objectStore('handoff'));
+        tx.oncomplete = () => { db.close(); resolve(request && request.result); };
+        tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }
+  const parkFiles = files => store('readwrite', s => s.put({ files, at: Date.now() }, 'files'));
+  const takeFiles = () => store('readwrite', s => { const get = s.get('files'); s.delete('files'); return get; });
+
+  /** On a tool page opened as /<tool>/?mo: feed the parked files to its file input. */
+  async function receive() {
+    const params = new URLSearchParams(location.search);
+    if (!current || !params.has(HANDOFF)) return;
+    params.delete(HANDOFF);
+    history.replaceState(history.state, '', location.pathname + (String(params) ? `?${params}` : '') + location.hash);
+    let record;
+    try { record = await takeFiles(); } catch { return; }
+    const input = document.getElementById('file');
+    if (!record || !input || Date.now() - record.at > 30 * 60 * 1000) return;
+    try {
+      const transfer = new DataTransfer();
+      for (const f of record.files) transfer.items.add(f instanceof File ? f : new File([f], f.name || 'file', { type: f.type }));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch { /* very old browser: the user picks the file again */ }
+  }
+
   const fold = text => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 
   const CSS = `
@@ -232,7 +291,122 @@
     draw();
   }
 
+  /** Home page: drop files anywhere on the page (or pick them) and get the tools that can take them. */
+  function finder() {
+    const zone = document.getElementById('dz');
+    if (!zone) return;
+    const idle = document.getElementById('dz-idle');
+    const result = document.getElementById('dz-result');
+    const input = document.getElementById('dz-file');
+    let picks = [];
+
+    idle.addEventListener('click', () => input.click());
+    idle.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); }
+    });
+    input.addEventListener('change', () => { if (input.files.length) show([...input.files]); input.value = ''; });
+
+    let depth = 0;
+    const hasFiles = event => [...((event.dataTransfer && event.dataTransfer.types) || [])].includes('Files');
+    const dragging = on => { document.body.classList.toggle('dz-dragging', on); if (!on) depth = 0; };
+    document.addEventListener('dragenter', event => { if (hasFiles(event)) { event.preventDefault(); if (depth++ === 0) dragging(true); } });
+    document.addEventListener('dragleave', event => { if (hasFiles(event) && --depth <= 0) dragging(false); });
+    document.addEventListener('dragover', event => { if (hasFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } });
+    document.addEventListener('drop', event => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dragging(false);
+      if (event.dataTransfer.files.length) show([...event.dataTransfer.files]);
+    });
+
+    /** Tools that can take some of the files, the ones using the most files first, then in TOOLS order. */
+    function suggest(files) {
+      const byKind = {};
+      for (const file of files) (byKind[kindOf(file)] ||= []).push(file);
+      const found = TOOLS
+        .filter(tool => tool.input && byKind[tool.input.kind])
+        .map((tool, order) => {
+          const matched = byKind[tool.input.kind];
+          const use = tool.input.many ? matched : matched.slice(0, 1);
+          return { tool, use, skipped: matched.length - use.length, order };
+        })
+        .sort((a, b) => b.use.length - a.use.length || a.order - b.order);
+      return { byKind, found };
+    }
+
+    function show(files) {
+      const { byKind, found } = suggest(files);
+      picks = found;
+      const usable = new Set(found.map(pick => pick.tool.input.kind));
+      const mixed = Object.keys(byKind).length > 1;
+      const counts = Object.entries(byKind).map(([kind, list]) => `${list.length} ${kind ? KINDS[kind].name : 'file khác'}`).join(', ');
+      const title = files.length === 1 ? files[0].name : `${files.length} file`;
+      const subtitle = files.length === 1 ? `${KINDS[kindOf(files[0])]?.name || 'Không rõ loại'} · ${fmtSize(files[0].size)}` : counts;
+      const chips = files.length > 1
+        ? `<ul class="dz-files">${files.slice(0, 6).map(file => `<li>${svg(ICON.file, 14)}<span>${esc(file.name)}</span></li>`).join('')}${files.length > 6 ? `<li class="more">+${files.length - 6}</li>` : ''}</ul>`
+        : '';
+      const notes = [];
+      if (byKind.doc) notes.push('File .doc đời cũ: mở bằng Word, chọn Lưu thành .docx rồi thả lại vào đây.');
+      const orphans = files.filter(file => { const kind = kindOf(file); return kind !== 'doc' && !usable.has(kind); });
+      if (orphans.length) notes.push(`Chưa có công cụ cho: ${orphans.slice(0, 3).map(file => `<b>${esc(file.name)}</b>`).join(', ')}${orphans.length > 3 ? ` và ${orphans.length - 3} file khác` : ''}.`);
+
+      const list = found.map((pick, i) => {
+        const kind = KINDS[pick.tool.input.kind].name;
+        const extra = [pick.tool.name];
+        if (mixed) extra.push(`dùng ${pick.use.length} ${kind}`);
+        if (pick.skipped) extra.push('chỉ dùng file đầu tiên');
+        return `<li><a class="sg" href="/${pick.tool.slug}/" data-i="${i}" style="--c:${pick.tool.color}">
+          <span class="sg-ico">${svg(pick.tool.icon, 20)}</span>
+          <span class="sg-t"><b>${pick.tool.input.does(pick.use.length)}</b><small>${extra.join(' · ')}</small></span>
+          ${i === 0 && found.length > 1 ? '<span class="sg-best">Phù hợp nhất</span>' : ''}
+          <span class="sg-go">${svg(ICON.arrow, 18)}</span></a></li>`;
+      }).join('');
+
+      result.innerHTML = `
+        <div class="dz-head">
+          <span class="dz-badge">${svg(ICON.file, 20)}</span>
+          <div class="dz-name"><b title="${esc(title)}">${esc(title)}</b><small>${subtitle}</small></div>
+          <button type="button" class="dz-reset">${svg(ICON.x, 16)}<span>Chọn file khác</span></button>
+        </div>
+        ${chips}
+        ${found.length ? `<p class="dz-label" id="dz-label">${found.length > 1 ? 'Bạn muốn làm gì với file này?' : 'Công cụ phù hợp'}</p><ol class="sg-list" aria-labelledby="dz-label">${list}</ol>` : ''}
+        ${notes.map(note => `<p class="dz-note">${note}</p>`).join('')}
+        ${found.length ? '' : '<p class="dz-note">Bạn có thể xem danh sách công cụ bên dưới.</p>'}`;
+      if (files.length > 1 && found.length > 1) result.querySelector('.dz-label').textContent = 'Bạn muốn làm gì với các file này?';
+      idle.hidden = true;
+      result.hidden = false;
+      zone.classList.add('has-result');
+      result.focus({ preventScroll: true }); // screen readers start at the suggestions
+    }
+
+    result.addEventListener('click', async event => {
+      if (event.target.closest('.dz-reset')) {
+        picks = [];
+        result.hidden = true;
+        result.innerHTML = '';
+        idle.hidden = false;
+        zone.classList.remove('has-result');
+        idle.focus();
+        return;
+      }
+      const link = event.target.closest('a.sg');
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+      event.preventDefault();
+      const pick = picks[link.dataset.i];
+      link.classList.add('busy');
+      try {
+        await parkFiles(pick.use);
+        location.href = `/${pick.tool.slug}/?${HANDOFF}`;
+      } catch {
+        location.href = `/${pick.tool.slug}/`; // storage blocked (private mode…): open the tool, pick the file there
+      }
+    });
+  }
+
   injectHead();
   bar();
   home();
+  finder();
+  // tool scripts (deferred / modules) have attached their listeners by DOMContentLoaded
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', receive); else receive();
 })();
