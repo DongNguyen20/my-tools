@@ -239,45 +239,66 @@
       <span class="card-short">${tool.short}</span></a></li>`;
   }
 
+  /** Home page: one tab per group, a search across all groups. The open tab is kept in the URL hash (#pdf…). */
   function home() {
     const list = document.getElementById('tool-list');
     if (!list) return;
     const input = document.getElementById('tool-search');
-    const count = document.getElementById('tool-count');
     const empty = document.getElementById('tool-empty');
-    const cats = document.getElementById('tool-cats');
+    const tabs = document.getElementById('tool-tabs');
+    const groups = grouped();
     const catName = Object.fromEntries(CATS.map(cat => [cat.id, cat.name]));
     const index = TOOLS.map(tool => ({ tool, key: fold([tool.name, tool.desc, catName[tool.cat], ...tool.tags].join(' ')) }));
-    let only = ''; // selected category, '' = all
-    if (input.dataset.short && matchMedia('(max-width: 600px)').matches) input.placeholder = input.dataset.short;
+    const fromHash = () => groups.find(group => `#${group.cat.id}` === location.hash)?.cat.id;
+    let chosen = fromHash() || groups[0].cat.id; // tab picked by the user
+    let active = chosen; // tab shown (a search may show another one)
 
-    cats.innerHTML = [{ id: '', name: 'Tất cả', n: TOOLS.length, icon: ICON.grid }, ...grouped().map(({ cat, tools }) => ({ ...cat, n: tools.length }))]
-      .map(cat => `<button type="button" data-cat="${cat.id}" aria-pressed="${cat.id === only}"${cat.color ? ` style="--c:${cat.color}"` : ''}>
-        ${svg(cat.icon, 18)}<span>${cat.name}</span><span class="n">${cat.n}</span></button>`).join('');
-    cats.addEventListener('click', event => {
-      const button = event.target.closest('button');
-      if (!button) return;
-      only = button.dataset.cat;
-      cats.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+    tabs.innerHTML = groups.map(({ cat, tools }) => `<button type="button" role="tab" id="tab-${cat.id}" data-cat="${cat.id}" aria-controls="tool-list" style="--c:${cat.color}">
+        ${svg(cat.icon, 18)}<span>${cat.name}</span><span class="n">${tools.length}</span></button>`).join('');
+    const buttons = [...tabs.querySelectorAll('[role=tab]')];
+
+    const select = (id, { focus = false, remember = true } = {}) => {
+      chosen = id;
+      if (remember) history.replaceState(history.state, '', `${location.pathname}${location.search}#${id}`);
       draw();
-      // scrolled past the list? bring its top back under the sticky bars
-      if (list.getBoundingClientRect().top < 0) list.parentElement.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      const button = buttons.find(b => b.dataset.cat === id);
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (focus) button.focus();
+    };
+    tabs.addEventListener('click', event => { const button = event.target.closest('[role=tab]'); if (button) select(button.dataset.cat); });
+    tabs.addEventListener('keydown', event => {
+      const i = buttons.findIndex(b => b.dataset.cat === active);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: buttons.length - 1 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      select(buttons[(to + buttons.length) % buttons.length].dataset.cat, { focus: true });
     });
+    addEventListener('hashchange', () => { const id = fromHash(); if (id && id !== chosen) select(id, { remember: false }); });
 
     const draw = () => {
       const text = input.value.trim();
       const query = fold(text);
-      const hits = index
-        .filter(item => !query || query.split(/\s+/).every(word => item.key.includes(word)))
-        .map(item => item.tool)
-        .filter(tool => !only || tool.cat === only);
-      list.innerHTML = grouped(hits).map(({ cat, tools }) => `
-        <section class="group" aria-labelledby="g-${cat.id}" style="--c:${cat.color}">
-          <div class="group-h"><h2 id="g-${cat.id}">${svg(cat.icon, 20)}${cat.name}</h2><p>${cat.desc}</p></div>
-          <ul class="grid">${tools.map(card).join('')}</ul>
-        </section>`).join('');
-      count.hidden = !text || !hits.length;
-      count.textContent = `${hits.length} kết quả cho “${text}”${only ? ` trong ${catName[only]}` : ''}`;
+      const hits = index.filter(item => !query || query.split(/\s+/).every(word => item.key.includes(word))).map(item => item.tool);
+      const per = Object.fromEntries(groups.map(({ cat }) => [cat.id, hits.filter(tool => tool.cat === cat.id)]));
+      // searching and the picked tab has nothing: show the first tab that has results
+      active = chosen;
+      if (query && !per[active].length) active = (groups.find(({ cat }) => per[cat.id].length) || { cat: { id: chosen } }).cat.id;
+      for (const button of buttons) {
+        const id = button.dataset.cat;
+        const on = id === active;
+        button.setAttribute('aria-selected', String(on));
+        button.tabIndex = on ? 0 : -1;
+        button.querySelector('.n').textContent = per[id].length;
+        button.classList.toggle('none', !per[id].length);
+      }
+      list.setAttribute('aria-labelledby', `tab-${active}`);
+      const cat = CATS.find(c => c.id === active);
+      const tools = per[active];
+      list.hidden = !hits.length;
+      list.innerHTML = `
+        <p class="tab-desc"><span>${query ? `${hits.length} kết quả cho “${esc(text)}”${hits.length > tools.length ? ` · ${tools.length} trong nhóm này` : ''}` : cat.desc}</span>
+          <span>${tools.length} công cụ</span></p>
+        <ul class="grid">${tools.map(card).join('')}</ul>`;
       empty.hidden = hits.length > 0;
       empty.querySelector('q').textContent = text;
     };
