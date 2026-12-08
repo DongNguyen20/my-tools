@@ -1,5 +1,6 @@
-// Port Hub: local dashboard for listening ports + background dev processes (stop) and saved apps (start/stop).
-// Windows and macOS. No dependencies. Listens on 127.0.0.1 only.
+// Port Hub agent: the local half of the Port Hub tool page (https://my-tools-omega-sand.vercel.app/port-hub/).
+// Lists listening ports + background dev processes (stop) and saved apps (start/stop) through a small JSON API
+// that only the tool page may call. Windows and macOS. No dependencies. Listens on 127.0.0.1 only.
 import http from 'node:http';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,6 +15,13 @@ const WIN = process.platform === 'win32';
 const APPS_FILE = path.join(DIR, 'apps.json');
 const LOG_DIR = path.join(DIR, 'logs');
 fs.mkdirSync(LOG_DIR, { recursive: true });
+const VERSION = '2';
+const SITE = 'https://my-tools-omega-sand.vercel.app';
+// pages allowed to call the API: the tool site, and the site served locally (`npx serve .` in the repo) for testing
+const ORIGINS = new Set([SITE, 'http://localhost:3000', 'http://127.0.0.1:3000',
+  ...(process.env.HUB_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean)]);
+// started on demand from the page, so it leaves by itself once nobody has looked for a while (0 = never)
+const IDLE_MIN = process.env.HUB_IDLE_MIN === undefined ? 30 : Number(process.env.HUB_IDLE_MIN);
 
 // ---------- scanning ----------
 const MY_UID = WIN ? null : process.getuid();
@@ -95,16 +103,48 @@ const readBody = (req) => new Promise((resolve, reject) => {
 });
 
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+let lastSeen = Date.now();
 
-http.createServer(async (req, res) => {
-  // DNS-rebinding / cross-site guard: only our own origin, and POSTs must carry a custom header (forces CORS preflight elsewhere)
+const server = http.createServer(async (req, res) => {
+  // Guards:
+  // - Host must be us (no DNS rebinding);
+  // - a request from a web page (it carries Origin) must come from the tool site; CORS only answers that origin;
+  // - POSTs need the custom x-hub header, which forces a CORS preflight that other origins fail.
+  // Requests without Origin (curl, the installer) are local programs, allowed like before.
   if (!ALLOWED_HOSTS.has(req.headers.host)) return send(res, 403, { error: 'host' });
+  const origin = req.headers.origin;
+  if (origin) {
+    if (!ORIGINS.has(origin)) return send(res, 403, { error: 'origin' });
+    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('vary', 'origin');
+  }
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'access-control-allow-methods': 'GET, POST',
+      'access-control-allow-headers': 'content-type, x-hub',
+      'access-control-allow-private-network': 'true',
+      'access-control-max-age': '600',
+    });
+    return res.end();
+  }
   if (req.method === 'POST' && req.headers['x-hub'] !== '1') return send(res, 403, { error: 'header' });
   const url = new URL(req.url, 'http://x');
+  lastSeen = Date.now();
 
   try {
     if (req.method === 'GET' && url.pathname === '/') {
-      return send(res, 200, fs.readFileSync(path.join(DIR, 'index.html')), 'text/html; charset=utf-8');
+      res.writeHead(302, { location: SITE + '/port-hub/' });
+      return res.end();
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/ping') {
+      return send(res, 200, { ok: true, version: VERSION, platform: process.platform });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/shutdown') {
+      send(res, 200, { ok: true });
+      setTimeout(() => process.exit(0), 100);
+      return;
     }
 
     if (req.method === 'GET' && url.pathname === '/api/state') {
@@ -114,7 +154,7 @@ http.createServer(async (req, res) => {
         const row = a.port ? listening.get(Number(a.port)) : null;
         return { ...a, running: !!row, pid: row?.root.pid ?? null };
       });
-      return send(res, 200, { ports: s.ports, processes: s.processes, apps, platform: process.platform, at: new Date().toISOString() });
+      return send(res, 200, { ports: s.ports, processes: s.processes, apps, platform: process.platform, version: VERSION, idleMin: IDLE_MIN, at: new Date().toISOString() });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/kill') {
@@ -188,6 +228,16 @@ http.createServer(async (req, res) => {
   } catch (e) {
     send(res, 500, { error: String(e?.message ?? e) });
   }
-}).listen(PORT, '127.0.0.1', () => {
-  console.log(`Port Hub: http://localhost:${PORT}`);
 });
+
+// started twice (button pressed again): the first one keeps the port, this one just leaves
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') { console.log(`Port Hub already running on ${PORT}.`); process.exit(0); }
+  throw e;
+});
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`Port Hub agent ${VERSION}: http://127.0.0.1:${PORT} (idle exit: ${IDLE_MIN || 'never'} min)`);
+});
+if (IDLE_MIN > 0) {
+  setInterval(() => { if (Date.now() - lastSeen > IDLE_MIN * 60_000) process.exit(0); }, 30_000).unref();
+}

@@ -1,7 +1,7 @@
 // node --test test/model.test.mjs — what the hub shows / protects / stops, on hand-made snapshots
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build } from '../model.mjs';
+import { build } from '../agent/model.mjs';
 
 const P = (pid, ppid, name, cmd, extra = {}) => ({ pid, ppid, name, cmd, exe: '', started: null, mem: 0, ...extra });
 

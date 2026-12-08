@@ -9,7 +9,7 @@ Các công cụ nhỏ dạng trang tĩnh (HTML/CSS/JS), deploy bằng Vercel. Kh
 - [Thêm tool mới](#thêm-tool-mới)
 - [Chạy thử ở máy](#chạy-thử-ở-máy)
 - [Deploy](#deploy)
-- [Công cụ chạy trên máy (không đăng web)](#công-cụ-chạy-trên-máy-không-đăng-web)
+- [Tool cần agent trên máy](#tool-cần-agent-trên-máy)
 
 ## Danh sách tool
 
@@ -19,6 +19,7 @@ Các công cụ nhỏ dạng trang tĩnh (HTML/CSS/JS), deploy bằng Vercel. Kh
 | Word sang PDF | Chuyển đổi file | `/word-sang-pdf/` | Hiển thị .docx (docx-preview) rồi in ra “Lưu dưới dạng PDF” |
 | PDF sang Word | Chuyển đổi file | `/pdf-sang-word/` | Lấy chữ thành đoạn văn sửa được, hoặc mỗi trang một hình |
 | Gộp / tách PDF | Chỉnh sửa PDF | `/gop-tach-pdf/` | Gộp nhiều PDF, kéo thả sắp xếp, xoay, xoá trang, tách từng trang hoặc theo khoảng |
+| Port Hub | Máy tính | `/port-hub/` | Xem cổng và tiến trình chạy ngầm, tắt/bật app dev. Cần agent chạy trên máy ([port-hub/README.md](port-hub/README.md)) |
 
 ## Cấu trúc
 
@@ -29,9 +30,9 @@ assets/tool.css     giao diện chung của các trang tool
 assets/kit.js       hàm dùng chung (ES module): chọn/kéo thả file, tải về, kéo thả sắp xếp, pdf.js, ghi .docx
 assets/vendor/      thư viện để sẵn, không gọi CDN: pdf.js 6.5 (legacy build), pdf-lib 1.17, docx-preview 0.4, JSZip 3.10
 favicon.svg
-vercel.json         cleanUrls + trailingSlash
-.vercelignore       thư mục chỉ chạy trên máy, Vercel bỏ qua (port-hub/)
-port-hub/           Port Hub: server Node chạy trên máy, xem mục cuối
+vercel.json         cleanUrls + trailingSlash; header text/plain cho script cài + agent của Port Hub
+.vercelignore       file chỉ để trong repo, không lên web (test, README của port-hub)
+port-hub/           Port Hub: trang tool + agent chạy trên máy (agent/) + script cài, xem mục cuối
 <ten-tool>/
   index.html        mỗi tool một thư mục, tự chứa
 ```
@@ -57,12 +58,16 @@ Mở http://localhost:3000.
 
 Repo đã được import vào Vercel (Framework Preset: **Other**, không có build command, output directory để trống). Mỗi lần push lên `main` thì Vercel deploy bản production. Push lên branch khác thì Vercel tạo bản preview có link riêng.
 
-## Công cụ chạy trên máy (không đăng web)
+## Tool cần agent trên máy
 
-Những công cụ cần quyền trên máy (tắt/bật tiến trình…) thì một trang web tĩnh không làm được. Chúng nằm trong repo nhưng được liệt kê trong `.vercelignore` nên không lên Vercel, và không có trong `TOOLS` của `site.js`.
+Một trang web tĩnh không tắt/bật được tiến trình trên máy. Những tool như vậy (nhóm `device`, "Máy tính") gồm hai phần:
+- trang tool trên web, như mọi tool khác;
+- một agent nhỏ chạy trên máy, cài một lần bằng lệnh copy từ trang, và chỉ nghe ở `127.0.0.1`.
 
-| Tool | Thư mục | Chạy trên | Cần |
-|---|---|---|---|
-| Port Hub: xem cổng / tiến trình chạy ngầm, tắt/bật app dev | `port-hub/` | Windows, macOS | Node.js 18+ |
+Trang gọi agent qua `fetch`. Agent chỉ trả lời origin của trang Tools (CORS).
 
-Hướng dẫn: [port-hub/README.md](port-hub/README.md).
+| Tool | Agent chạy trên | Cần |
+|---|---|---|
+| Port Hub | Windows, macOS | Node.js 18+ |
+
+Chi tiết: [port-hub/README.md](port-hub/README.md).

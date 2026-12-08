@@ -1,7 +1,7 @@
 // node --test test/  — parsers of the macOS scanner, on captured ps / lsof output
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePs, parseComm, parseLsof } from '../scan-posix.mjs';
+import { parsePs, parseComm, parseLsof } from '../agent/scan-posix.mjs';
 
 test('ps lines with lstart and spaces in the command', () => {
   const out = [

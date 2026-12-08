@@ -22,6 +22,11 @@
       desc: 'Ghép, chỉnh và chuẩn bị ảnh để in',
       icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>',
     },
+    {
+      id: 'device', name: 'Máy tính', color: '#4338ca',
+      desc: 'Theo dõi và điều khiển chính máy đang dùng (cần cài thêm một phần nhỏ chạy trên máy)',
+      icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    },
   ];
 
   // `input` (optional) lets the home page suggest the tool for dropped files and hand them over:
@@ -71,6 +76,16 @@
       tags: ['PDF', 'Gộp', 'Tách'],
       color: '#c2410c',
       icon: '<rect x="8" y="3" width="12" height="15" rx="2"/><path d="M16 21H6a2 2 0 0 1-2-2V7"/><path d="M11.5 8h5M11.5 12h5"/>',
+    },
+    {
+      slug: 'port-hub',
+      cat: 'device',
+      name: 'Port Hub',
+      short: 'Cổng & tiến trình chạy ngầm',
+      desc: 'Xem cổng nào đang mở, app dev nào chạy ngầm trên máy, tắt/bật bằng một nút. Cần cài một agent nhỏ (Windows, macOS).',
+      tags: ['Dev', 'Windows', 'macOS'],
+      color: '#4338ca',
+      icon: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
     },
   ];
 
