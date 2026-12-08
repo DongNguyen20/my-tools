@@ -10,87 +10,150 @@
 <link rel="stylesheet" href="/assets/tool.css">
 <script src="/assets/site.js" defer></script>
 <style>
-:root{--ok:#12805c}
-@media (prefers-color-scheme:dark){:root{--ok:#3ccf91}}
-.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13px}
-.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;height:34px;padding:0 12px;cursor:pointer;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+/* Port Hub: an operations dashboard in the site's look (teal mat, coral action, Be Vietnam Pro).
+   Layout: status bar → 4 stat tiles (summary) → saved apps → one "running on this machine" panel with a shared sort. */
+:root{
+  --ok:#12805c;--warn:#b45309;--crit:#c0262d;
+  --bar:#0f4c5c;--track:#dbe8eb;            /* data bars: one hue (the mat teal), track = lighter step of it */
+  --row-hover:#f3f7f7;--soft-line:#e8eeef;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ok:#3ccf91;--warn:#f0a440;--crit:#ff6b6b;
+  --bar:#5fb4c6;--track:#203a40;--row-hover:#1d2729;--soft-line:#243032;
+}}
+.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12.5px}
+.btn{font:inherit;font-size:14px;font-weight:500;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;height:34px;padding:0 12px;cursor:pointer;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background .12s,border-color .12s}
 .btn:hover{background:var(--chip)}
+.btn:focus-visible,.seg-sort button:focus-visible,th.sort:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:1px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.stop{color:var(--bad)}
+.btn.stop{color:var(--crit)}
+.btn.stop:hover{background:color-mix(in srgb,var(--crit) 9%,var(--panel));border-color:color-mix(in srgb,var(--crit) 35%,var(--line))}
 .btn.start{color:var(--ok)}
-.btn.bare{border-color:transparent;background:none;color:var(--mute);height:28px;padding:0 8px}
+.btn.start:hover{background:color-mix(in srgb,var(--ok) 9%,var(--panel));border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+.btn.bare{border-color:transparent;background:none;color:var(--mute);height:28px;padding:0 8px;font-weight:400}
 .btn.bare:hover{color:var(--ink);background:var(--chip)}
-.btn.bare.stop:hover{color:var(--bad)}
+.btn.bare.stop:hover{color:var(--crit)}
+.btn svg{flex:none}
 a.go{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 
-/* offline / setup */
-.setup{display:grid;gap:14px;max-width:780px}
-.status{display:flex;align-items:center;gap:10px;font-weight:600}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
-.dot.on{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}
+/* ---------- head ---------- */
+.hub-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;margin-bottom:18px}
+.hub-head h1{margin:0 0 4px}
+.conn{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13.5px;color:var(--mute);white-space:nowrap}
+.pill b{color:var(--ink);font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
 .dot.wait{background:var(--acc);animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.dot.wait{animation:none}}
+label.tog{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--mute);cursor:pointer;user-select:none;white-space:nowrap}
+label.tog input{width:16px;height:16px;accent-color:var(--mat)}
+
+/* ---------- setup (not connected) ---------- */
+.setup{display:grid;gap:14px;max-width:800px}
+.status{display:flex;align-items:center;gap:10px;font-weight:600}
 .steps{margin:0;padding-left:22px;display:grid;gap:10px}
 .cmdline{display:flex;gap:8px;align-items:stretch;margin-top:6px}
 .cmdline code{flex:1;display:block;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);overflow-x:auto;white-space:nowrap}
 .mobile-only{display:none}
 @media (pointer:coarse) and (max-width:860px){.mobile-only{display:block}.desk-only{display:none}}
 
-/* dashboard */
-.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.bar .sp{flex:1}
-.bar .meta{color:var(--mute);font-size:13px}
-.dash{display:grid;gap:16px}
-.sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.sec-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
-.sec-head h2{margin:0}
-.sec-head .count{color:var(--mute);font-size:13px}
-.sec-head .sp{flex:1}
-.hint{color:var(--mute);font-size:14px;padding:14px 16px}
-label.tog{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none}
-.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;padding:14px 16px}
-.app{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
-.app-top{display:flex;align-items:center;gap:8px}
-.app-top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.app-top .sp{flex:1}
-.state{font-size:13px;color:var(--mute)}
-.state.on{color:var(--ok)}
-.app>.state{margin:-2px 0 2px 18px}
-.app .mono{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.tbl{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
-th{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;background:var(--chip)}
-tr:last-child td{border-bottom:0}
-/* fixed layout: the command column takes what is left and ellipsises, so the action buttons always fit */
-table{table-layout:fixed;min-width:760px}
-col.c-port{width:76px}col.c-pid{width:76px}col.c-name{width:30%}col.c-when{width:118px}col.c-cpu{width:78px}col.c-ram{width:118px}col.c-act{width:188px}
-th.sort{cursor:pointer;user-select:none;white-space:nowrap}
-th.sort:hover{color:var(--ink)}
-th.sort::after{content:'↕';margin-left:4px;opacity:.35;font-size:11px}
-th.sort[aria-sort=ascending]::after{content:'↑';opacity:1}
-th.sort[aria-sort=descending]::after{content:'↓';opacity:1}
-th.r,td.r{text-align:right}
-td.port{font-weight:700;font-variant-numeric:tabular-nums}
-td.cmd .mono{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
-td.name{overflow:hidden}
-td.name .line{display:flex;align-items:center;gap:6px;min-width:0}
-td.name .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-td.name .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
-td.name .chips:empty{display:none}
-td.num{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
-td.num small{display:block;font-size:12px;opacity:.8}
-td.hot{color:var(--bad);font-weight:600}
-td.act{text-align:right;white-space:nowrap}
-td.act>*{margin-left:4px}
-.pname{font-weight:600}
-.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--chip);color:var(--mute);white-space:nowrap}
+/* ---------- summary tiles ---------- */
 .update{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));background:color-mix(in srgb,var(--acc) 8%,var(--panel));font-size:14px}
 .update .sp{flex:1}
-.chip.warn{background:color-mix(in srgb,var(--acc) 16%,var(--panel));color:color-mix(in srgb,var(--acc) 70%,var(--ink))}
-tr.prot td{opacity:.6}
-@media (max-width:760px){.hide-sm{display:none}}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:6px;align-content:start}
+.tile .lbl{font-size:13px;color:var(--mute)}
+.tile .val{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.tile .val small{font-size:15px;font-weight:500;color:var(--mute);margin-left:4px}
+.tile .sub{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .sub b{color:var(--ink);font-weight:600}
+.meter{height:8px;border-radius:99px;background:var(--track);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:99px;background:var(--bar);min-width:3px;transition:width .4s}
+.meter i.warn,.cell-bar i.warn{background:var(--warn)}
+.meter i.crit,.cell-bar i.crit{background:var(--crit)}
+@media (prefers-reduced-motion:reduce){.meter i,.cell-bar i{transition:none}}
+
+/* ---------- panels ---------- */
+.dash{display:grid;gap:18px}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sec-head{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:14px 16px}
+.sec-head h2{margin:0;font-size:17px}
+.sec-head .count{color:var(--mute);font-size:13.5px}
+.sec-head .sp{flex:1}
+.sub-head{display:flex;align-items:baseline;gap:10px;padding:12px 16px 10px;border-top:1px solid var(--line)}
+.sub-head h3{margin:0;font-size:14.5px;font-weight:600}
+.sub-head span{color:var(--mute);font-size:13px}
+.hint{color:var(--mute);font-size:14px;padding:4px 16px 16px}
+
+/* apps */
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;padding:0 16px 16px}
+.app{border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 16px;display:grid;gap:4px;position:relative;overflow:hidden}
+.app::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+.app.on::before{background:var(--ok)}
+.app-top{display:flex;align-items:center;gap:8px}
+.app-top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15.5px}
+.app-top .sp{flex:1}
+.state{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.state.on{color:var(--ok)}
+.app .mono{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+
+/* toolbar with the shared sort */
+.toolbar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:0 16px 14px}
+.toolbar .lbl{font-size:13.5px;color:var(--mute)}
+.seg-sort{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:11px;background:var(--chip)}
+.seg-sort button{font:inherit;font-size:13.5px;font-weight:500;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--mute);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.seg-sort button:hover{color:var(--ink)}
+.seg-sort button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg-sort button .dir{font-size:12px;opacity:.7}
+.toolbar .sp{flex:1}
+
+/* tables */
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed;min-width:880px}
+col.c-port{width:80px}col.c-name{width:21%}col.c-when{width:108px}col.c-cpu{width:118px}col.c-ram{width:150px}col.c-act{width:184px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--soft-line);vertical-align:middle}
+th{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;background:var(--chip);border-bottom-color:var(--line)}
+tbody tr{transition:background .1s}
+tbody tr:hover{background:var(--row-hover)}
+tr:last-child td{border-bottom:0}
+th.sort{cursor:pointer;user-select:none;white-space:nowrap}
+th.sort:hover{color:var(--ink)}
+th.sort::after{content:'↕';margin-left:4px;opacity:.3;font-size:11px}
+th.sort[aria-sort=ascending]{color:var(--ink)}
+th.sort[aria-sort=descending]{color:var(--ink)}
+th.sort[aria-sort=ascending]::after{content:'↑';opacity:1}
+th.sort[aria-sort=descending]::after{content:'↓';opacity:1}
+td.port{font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
+td.pid{font-variant-numeric:tabular-nums;color:var(--mute)}
+td.cmd .mono{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+td.name{overflow:hidden}
+td.name .line{display:flex;align-items:baseline;gap:6px;min-width:0}
+td.name .pname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.name .pid{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+td.name .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+td.name .chips:empty{display:none}
+td.when{color:var(--mute);white-space:nowrap}
+td.act{text-align:right;white-space:nowrap}
+td.act>*{margin-left:4px}
+.chip{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:99px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.chip.app{background:color-mix(in srgb,var(--mat) 12%,var(--panel));color:var(--ink)}
+.chip.warn{background:color-mix(in srgb,var(--warn) 14%,var(--panel));color:var(--warn)}
+tr.prot td{color:var(--mute)}
+tr.prot td.name .pname,tr.prot td.port{color:var(--mute);font-weight:500}
+
+/* a value with its bar: number on top (tabular), thin bar under it scaled to the heaviest row in view */
+.cell-bar{display:grid;gap:5px}
+.cell-bar .num{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell-bar .num b{font-weight:600;color:var(--ink)}
+.cell-bar .num small{font-size:12px;color:var(--mute)}
+.cell-bar .track{height:4px;border-radius:99px;background:var(--track);overflow:hidden}
+.cell-bar i{display:block;height:100%;border-radius:99px;background:var(--bar);transition:width .4s}
+.cell-bar.none .num b{color:var(--mute);font-weight:400}
+tr.prot .cell-bar i{background:color-mix(in srgb,var(--bar) 45%,var(--track))}
 
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0;width:min(560px,94vw)}
 dialog::backdrop{background:rgb(0 0 0/.4)}
@@ -105,13 +168,22 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 #log-text{margin:0;padding:14px 18px;max-height:65vh;overflow:auto;background:var(--bg);white-space:pre-wrap;word-break:break-all}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:50}
 #toast.show{opacity:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
 <body>
 <main class="page">
-  <header>
-    <h1>Port Hub</h1>
-    <p class="lead">Xem cổng nào đang mở, app dev nào đang chạy ngầm trên máy bạn, rồi tắt/bật bằng một nút.</p>
+  <header class="hub-head">
+    <div>
+      <h1>Port Hub</h1>
+      <p class="lead">Cổng nào đang mở, cái gì đang ngốn CPU và RAM trên máy bạn, tắt/bật bằng một nút.</p>
+    </div>
+    <div class="conn" id="conn" hidden>
+      <span class="pill"><span class="dot on"></span><b>Đã kết nối</b><span id="meta"></span></span>
+      <label class="tog"><input type="checkbox" id="auto" checked> Tự làm mới</label>
+      <button class="btn" id="refresh" title="Quét lại ngay">Làm mới</button>
+      <button class="btn stop" id="shutdown" title="Tắt agent trên máy (app nó đã bật vẫn chạy)">Tắt hub</button>
+    </div>
   </header>
 
   <!-- not connected -->
@@ -120,7 +192,7 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 
     <section class="panel desk-only">
       <div class="status"><span class="dot" id="st-dot"></span><span id="st-text">Chưa kết nối với máy này.</span></div>
-      <p class="note">Trang này nói chuyện với một phần nhỏ chạy trên máy bạn (agent, chỉ nghe ở 127.0.0.1). Agent không tự chạy khi mở máy; bấm nút dưới đây khi cần, nó tự tắt sau 30 phút không ai xem.</p>
+      <p class="note">Trang này nói chuyện với một phần nhỏ chạy trên máy bạn (agent, chỉ nghe ở 127.0.0.1). Agent không tự chạy khi mở máy. Bấm nút dưới đây khi cần, nó tự tắt sau 30 phút không ai xem.</p>
       <div class="row" style="margin-top:12px">
         <a class="go" id="start-hub" href="porthub://start">▶ Bật hub</a>
         <button class="ghost" id="retry">Đã bật rồi, kết nối</button>
@@ -153,14 +225,32 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
   <!-- connected -->
   <div id="dash" hidden>
     <div class="update" id="update" hidden></div>
-    <div class="bar">
-      <span class="status"><span class="dot on"></span>Đã kết nối</span>
-      <span class="meta" id="meta"></span>
-      <span class="sp"></span>
-      <label class="tog"><input type="checkbox" id="auto" checked> Tự làm mới 5s</label>
-      <button class="btn" id="refresh">Làm mới</button>
-      <button class="btn stop" id="shutdown" title="Tắt agent trên máy (app nó đã bật vẫn chạy)">Tắt hub</button>
+
+    <div class="kpis" aria-label="Tóm tắt">
+      <div class="tile" title="CPU của mọi app dev và tiến trình chạy ngầm trong danh sách (không tính hệ thống), % của cả máy">
+        <span class="lbl">CPU · app dev</span>
+        <span class="val" id="k-cpu">…</span>
+        <div class="meter"><i id="k-cpu-bar" style="width:0"></i></div>
+        <span class="sub" id="k-cpu-sub">&nbsp;</span>
+      </div>
+      <div class="tile" title="RAM của mọi app dev và tiến trình chạy ngầm trong danh sách (không tính hệ thống)">
+        <span class="lbl">RAM · app dev</span>
+        <span class="val" id="k-ram">…</span>
+        <div class="meter"><i id="k-ram-bar" style="width:0"></i></div>
+        <span class="sub" id="k-ram-sub">&nbsp;</span>
+      </div>
+      <div class="tile">
+        <span class="lbl">Cổng dev đang mở</span>
+        <span class="val" id="k-ports">…</span>
+        <span class="sub" id="k-ports-sub">&nbsp;</span>
+      </div>
+      <div class="tile">
+        <span class="lbl">App đã lưu đang chạy</span>
+        <span class="val" id="k-apps">…</span>
+        <span class="sub" id="k-apps-sub">&nbsp;</span>
+      </div>
     </div>
+
     <div class="dash">
       <section class="sec">
         <div class="sec-head"><h2>App đã lưu</h2><span class="count" id="apps-count"></span><span class="sp"></span>
@@ -168,22 +258,33 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
         <div class="apps" id="apps"></div>
         <div class="hint" id="apps-empty" hidden>Chưa có app nào. Bấm “+ Thêm app” để lưu lệnh chạy (ví dụ <span class="mono">npm run dev</span>), sau đó bật/tắt bằng một nút.</div>
       </section>
+
       <section class="sec">
-        <div class="sec-head"><h2>Cổng đang mở</h2><span class="count" id="ports-count"></span><span class="sp"></span>
+        <div class="sec-head"><h2>Đang chạy trên máy</h2><span class="sp"></span>
           <label class="tog"><input type="checkbox" id="all-ports"> Hiện cả cổng của hệ thống / app khác</label></div>
+        <div class="toolbar">
+          <span class="lbl" id="sort-lbl">Xếp theo</span>
+          <div class="seg-sort" role="group" aria-labelledby="sort-lbl" id="sort-seg">
+            <button data-key="port" aria-pressed="true">Số cổng</button>
+            <button data-key="mem" aria-pressed="false">Tốn RAM nhất</button>
+            <button data-key="cpu" aria-pressed="false">Tốn CPU nhất</button>
+            <button data-key="started" aria-pressed="false">Mới bật</button>
+            <button data-key="name" aria-pressed="false">Tên A–Z</button>
+          </div>
+        </div>
+
+        <div class="sub-head"><h3>Cổng đang mở</h3><span id="ports-count"></span></div>
         <div class="tbl"><table>
           <colgroup><col class="c-port"><col class="c-name"><col><col class="c-when"><col class="c-cpu"><col class="c-ram"><col class="c-act"></colgroup>
-          <thead><tr data-table="ports"><th class="sort" data-key="port">Cổng</th><th class="sort" data-key="name">Tiến trình</th><th>Lệnh</th><th class="sort" data-key="started">Bật lúc</th><th class="sort r" data-key="cpu">CPU</th><th class="sort r" data-key="mem">RAM</th><th></th></tr></thead>
+          <thead><tr><th class="sort" data-key="port" tabindex="0">Cổng</th><th class="sort" data-key="name" tabindex="0">Tiến trình</th><th>Lệnh</th><th class="sort" data-key="started" tabindex="0">Bật lúc</th><th class="sort" data-key="cpu" tabindex="0">CPU</th><th class="sort" data-key="mem" tabindex="0">RAM</th><th><span class="sr">Thao tác</span></th></tr></thead>
           <tbody id="ports"></tbody>
         </table></div>
         <div class="hint" id="ports-empty" hidden>Không có cổng dev nào đang mở.</div>
-      </section>
-      <section class="sec">
-        <div class="sec-head"><h2>Tiến trình chạy ngầm</h2><span class="count" id="procs-count"></span><span class="sp"></span>
-          <span class="state">node, python, java… và trình duyệt tự động hoá (headless) không mở cổng</span></div>
+
+        <div class="sub-head"><h3>Tiến trình chạy ngầm</h3><span>node, python, java… và trình duyệt tự động hoá không mở cổng</span></div>
         <div class="tbl"><table>
-          <colgroup><col class="c-pid"><col class="c-name"><col><col class="c-when"><col class="c-cpu"><col class="c-ram"><col class="c-act"></colgroup>
-          <thead><tr data-table="procs"><th class="sort" data-key="pid">PID</th><th class="sort" data-key="name">Tiến trình</th><th>Lệnh</th><th class="sort" data-key="started">Bật lúc</th><th class="sort r" data-key="cpu">CPU</th><th class="sort r" data-key="mem">RAM</th><th></th></tr></thead>
+          <colgroup><col class="c-port"><col class="c-name"><col><col class="c-when"><col class="c-cpu"><col class="c-ram"><col class="c-act"></colgroup>
+          <thead><tr><th class="sort" data-key="port" tabindex="0" title="Mã tiến trình">PID</th><th class="sort" data-key="name" tabindex="0">Tiến trình</th><th>Lệnh</th><th class="sort" data-key="started" tabindex="0">Bật lúc</th><th class="sort" data-key="cpu" tabindex="0">CPU</th><th class="sort" data-key="mem" tabindex="0">RAM</th><th><span class="sr">Thao tác</span></th></tr></thead>
           <tbody id="procs"></tbody>
         </table></div>
         <div class="hint" id="procs-empty" hidden>Không có tiến trình dev nào chạy ngầm.</div>
@@ -196,12 +297,12 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
   <form method="dialog" id="app-form">
     <h3 id="app-dlg-title">Thêm app</h3>
     <input type="hidden" name="id">
-    <label class="f">Tên</label><input type="text" name="name" required placeholder="Web (dev)">
-    <label class="f">Thư mục</label><input type="text" name="cwd" required class="mono" placeholder="F:\code\my-app  hoặc  ~/code/my-app">
-    <label class="f">Lệnh chạy</label><input type="text" name="cmd" required class="mono" placeholder="npm run dev">
+    <label class="f" for="f-name">Tên</label><input type="text" id="f-name" name="name" required placeholder="Web (dev)">
+    <label class="f" for="f-cwd">Thư mục</label><input type="text" id="f-cwd" name="cwd" required class="mono" placeholder="F:\code\my-app  hoặc  ~/code/my-app">
+    <label class="f" for="f-cmd">Lệnh chạy</label><input type="text" id="f-cmd" name="cmd" required class="mono" placeholder="npm run dev">
     <div class="two">
-      <div><label class="f">Cổng (để biết bật hay tắt)</label><input type="number" name="port" min="1" max="65535" placeholder="5173"></div>
-      <div><label class="f">Link mở (tuỳ chọn)</label><input type="text" name="url" placeholder="http://localhost:5173/"></div>
+      <div><label class="f" for="f-port">Cổng (để biết bật hay tắt)</label><input type="number" id="f-port" name="port" min="1" max="65535" placeholder="5173"></div>
+      <div><label class="f" for="f-url">Link mở (tuỳ chọn)</label><input type="text" id="f-url" name="url" placeholder="http://localhost:5173/"></div>
     </div>
     <div class="foot"><button type="button" class="ghost" id="app-cancel">Huỷ</button><button class="go" style="height:40px;font-size:15px" type="submit">Lưu</button></div>
   </form>
@@ -212,11 +313,12 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
   <pre id="log-text" class="mono"></pre>
 </dialog>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const API = 'http://127.0.0.1:7777';
 const SEEN = 'porthub-seen'; // set once this browser has reached an agent: only then probe it on page load
+const LATEST_AGENT = 3;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let state = null, busy = false, logId = null, online = false, probing = 0;
@@ -258,6 +360,7 @@ function goOnline(on) {
   online = on;
   $('#setup').hidden = on;
   $('#dash').hidden = !on;
+  $('#conn').hidden = !on;
   if (on) localStorage.setItem(SEEN, '1');
 }
 
@@ -280,8 +383,10 @@ async function probe(seconds, waitingText) {
 $('#start-hub').addEventListener('click', () => { probe(25, 'Đang bật hub… (nếu trình duyệt hỏi mở ứng dụng, chọn Mở)'); });
 $('#retry').onclick = () => probe(4, 'Đang kết nối…');
 
-// ---------- render ----------
-const mb = (b) => (b ? Math.round(b / 1048576) + ' MB' : '');
+// ---------- formatting ----------
+const fmtMem = (b) => (!b ? '0 MB' : b >= 1024 ** 3 ? (b / 1024 ** 3).toFixed(b >= 10 * 1024 ** 3 ? 0 : 1) + ' GB' : Math.round(b / 1048576) + ' MB');
+const fmtCpu = (c) => (c == null ? '…' : c < 0.1 ? '0%' : c < 10 ? c.toFixed(1) + '%' : Math.round(c) + '%');
+const fmtPct = (p) => (p < 0.1 ? '<0.1%' : p < 10 ? p.toFixed(1) + '%' : Math.round(p) + '%');
 function ago(iso) {
   if (!iso) return '';
   const s = (Date.now() - new Date(iso)) / 1000;
@@ -303,56 +408,70 @@ function shortCmd(cmd) {
 }
 const cmdCell = (cmd) => `<td class="cmd"><span class="mono" title="${esc(cmd)}">${esc(shortCmd(cmd))}</span></td>`;
 const OS = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
-const LATEST_AGENT = 3;
 
-/** CPU % and RAM (MB + share of the machine) of a row's whole group; `tree` = processes in it */
-function usageCells(u, tree) {
-  const group = tree > 1 ? ` (cả nhóm ${tree} tiến trình)` : '';
-  const cpu = u?.cpu;
-  const cpuTxt = cpu == null ? '…' : cpu < 0.1 ? '0%' : cpu < 10 ? cpu.toFixed(1) + '%' : Math.round(cpu) + '%';
-  const ramPct = u && state.totalMem ? (u.mem / state.totalMem) * 100 : null;
-  return `<td class="num r ${cpu >= 25 ? 'hot' : ''}" title="${cpu == null ? 'Đang đo, có số ở lần làm mới sau' : 'CPU của cả máy' + group}">${cpuTxt}</td>
-    <td class="num r" title="RAM${group}">${u ? mb(u.mem) : ''}${ramPct != null ? `<small>${ramPct < 0.1 ? '<0.1' : ramPct.toFixed(1)}% RAM</small>` : ''}</td>`;
+// severity of a figure, as a share of the whole machine
+const cpuLevel = (c) => (c == null ? '' : c >= 60 ? 'crit' : c >= 25 ? 'warn' : '');
+const ramLevel = (pct) => (pct >= 25 ? 'crit' : pct >= 10 ? 'warn' : '');
+
+/** CPU and RAM cells: the figure, its share of the machine, and a bar scaled to the heaviest row on screen */
+function usageCells(u, tree, max) {
+  const group = tree > 1 ? `cả nhóm ${tree} tiến trình` : 'một tiến trình';
+  const cpu = u?.cpu ?? null;
+  const ramPct = u && state.totalMem ? (u.mem / state.totalMem) * 100 : 0;
+  const w = (v, m) => (m > 0 ? Math.max(v > 0 ? 3 : 0, (v / m) * 100) : 0);
+  return `<td title="${cpu == null ? 'Đang đo, có số ở lần làm mới sau' : `CPU: ${fmtCpu(cpu)} của cả máy (${group})`}">
+      <div class="cell-bar ${cpu == null ? 'none' : ''}"><div class="num"><b>${fmtCpu(cpu)}</b></div>
+      <div class="track"><i class="${cpuLevel(cpu)}" style="width:${w(cpu || 0, max.cpu)}%"></i></div></div></td>
+    <td title="RAM: ${u ? fmtMem(u.mem) : '?'} = ${fmtPct(ramPct)} RAM của máy (${group})">
+      <div class="cell-bar"><div class="num"><b>${u ? fmtMem(u.mem) : ''}</b><small>${fmtPct(ramPct)}</small></div>
+      <div class="track"><i class="${ramLevel(ramPct)}" style="width:${w(u?.mem || 0, max.mem)}%"></i></div></div></td>`;
 }
 
-// ---------- sorting (click a column header; remembered per table) ----------
-const SORT_KEY = 'porthub-sort';
-const sort = Object.assign({ ports: { key: 'port', dir: 1 }, procs: { key: 'mem', dir: -1 } }, JSON.parse(localStorage.getItem(SORT_KEY) || '{}'));
-const NUMERIC = new Set(['port', 'pid', 'cpu', 'mem']);
-function sortValue(row, key, table) {
-  const proc = table === 'ports' ? row.proc : row;
-  if (key === 'port') return row.port;
-  if (key === 'pid') return row.pid;
+// ---------- sorting: one choice for both tables (the buttons, or a column header) ----------
+const SORT_KEY = 'porthub-sort2';
+const DESC_FIRST = new Set(['cpu', 'mem', 'started']); // biggest / newest first
+let sort = (() => { try { return { key: 'port', dir: 1, ...JSON.parse(localStorage.getItem(SORT_KEY) || '{}') }; } catch { return { key: 'port', dir: 1 }; } })();
+function sortValue(row, key) {
+  const proc = row.proc ?? row;
+  if (key === 'port') return row.port ?? row.pid; // the processes table has no port: PID instead
   if (key === 'name') return proc.name.toLowerCase();
   if (key === 'started') return proc.started ? Date.parse(proc.started) : 0;
   if (key === 'cpu') return row.usage?.cpu ?? -1;
   if (key === 'mem') return row.usage?.mem ?? proc.mem ?? 0;
   return 0;
 }
-function sorted(rows, table) {
-  const { key, dir } = sort[table];
+function sorted(rows) {
+  const { key, dir } = sort;
   return [...rows].sort((a, b) => {
-    const x = sortValue(a, key, table), y = sortValue(b, key, table);
-    const c = NUMERIC.has(key) || key === 'started' ? x - y : String(x).localeCompare(String(y), 'vi');
-    return c * dir || sortValue(a, 'port' in a ? 'port' : 'pid', table) - sortValue(b, 'port' in b ? 'port' : 'pid', table);
+    const x = sortValue(a, key), y = sortValue(b, key);
+    const c = key === 'name' ? String(x).localeCompare(String(y), 'vi') : x - y;
+    return c * dir || sortValue(a, 'port') - sortValue(b, 'port');
   });
 }
-function paintSortHeaders() {
-  for (const tr of document.querySelectorAll('tr[data-table]')) {
-    const s = sort[tr.dataset.table];
-    for (const th of tr.querySelectorAll('th.sort')) {
-      th.setAttribute('aria-sort', th.dataset.key === s.key ? (s.dir > 0 ? 'ascending' : 'descending') : 'none');
-    }
-  }
-}
-document.querySelectorAll('tr[data-table] th.sort').forEach((th) => (th.onclick = () => {
-  const t = th.closest('tr').dataset.table, k = th.dataset.key;
-  // numbers that matter most when big (CPU, RAM, newest first) start descending
-  sort[t] = sort[t].key === k ? { key: k, dir: -sort[t].dir } : { key: k, dir: ['cpu', 'mem', 'started'].includes(k) ? -1 : 1 };
+function setSort(key, toggle) {
+  sort = toggle && sort.key === key ? { key, dir: -sort.dir } : { key, dir: DESC_FIRST.has(key) ? -1 : 1 };
   localStorage.setItem(SORT_KEY, JSON.stringify(sort));
   render();
-}));
+}
+function paintSort() {
+  for (const b of document.querySelectorAll('#sort-seg button')) {
+    const on = b.dataset.key === sort.key;
+    b.setAttribute('aria-pressed', String(on));
+    // the pressed button shows when the order is the reverse of its usual one
+    const reversed = on && sort.dir !== (DESC_FIRST.has(sort.key) ? -1 : 1);
+    b.innerHTML = esc(b.dataset.label ??= b.textContent) + (reversed ? ' <span class="dir">(đảo)</span>' : '');
+  }
+  for (const th of document.querySelectorAll('th.sort')) {
+    th.setAttribute('aria-sort', th.dataset.key === sort.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none');
+  }
+}
+document.querySelectorAll('#sort-seg button').forEach((b) => (b.onclick = () => setSort(b.dataset.key, true)));
+document.querySelectorAll('th.sort').forEach((th) => {
+  th.onclick = () => setSort(th.dataset.key, true);
+  th.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSort(th.dataset.key, true); } };
+});
 
+// ---------- render ----------
 function renderUpdate() {
   const box = $('#update');
   const v = Number(state.version) || 0;
@@ -360,7 +479,7 @@ function renderUpdate() {
   if (box.hidden) return;
   box.innerHTML = v >= 3
     ? `<span>Có bản agent mới (v${LATEST_AGENT}).</span><span class="sp"></span><button class="btn" id="do-update">Cập nhật agent</button>`
-    : `<span>Agent trên máy là bản cũ (v${v}): chưa có CPU %. Chạy lại lệnh cài một lần để cập nhật, từ bản này về sau cập nhật bằng một nút.</span><span class="sp"></span><button class="btn" id="show-install">Xem lệnh cài</button>`;
+    : `<span>Agent trên máy là bản cũ (v${v}): chưa có CPU %. Chạy lại lệnh cài một lần để cập nhật, từ bản này về sau cập nhật bằng một nút.</span><span class="sp"></span><button class="btn" id="show-install">Chép lệnh cài</button>`;
   $('#do-update')?.addEventListener('click', async (ev) => {
     ev.target.disabled = true;
     try { await api('/api/update', {}); toast('Đang cập nhật agent…'); } catch (e) { toast(e.message); }
@@ -369,24 +488,52 @@ function renderUpdate() {
     await probe(10, 'Đang kết nối lại…');
   });
   $('#show-install')?.addEventListener('click', () => {
-    const pre = isMac ? $('#cmd-mac').textContent : $('#cmd-win').textContent;
-    navigator.clipboard.writeText(pre).then(() => toast('Đã chép lệnh cài: dán vào ' + (isMac ? 'Terminal' : 'PowerShell')));
+    const cmd = isMac ? $('#cmd-mac').textContent : $('#cmd-win').textContent;
+    navigator.clipboard.writeText(cmd).then(() => toast('Đã chép lệnh cài: dán vào ' + (isMac ? 'Terminal' : 'PowerShell')));
   });
+}
+
+function renderKpis(devRows, devPorts) {
+  // one group per root process (a server listening on two ports is counted once)
+  const groups = new Map();
+  for (const r of devRows) groups.set(r.root?.pid ?? r.pid, r);
+  let cpu = null, mem = 0, top = null;
+  for (const r of groups.values()) {
+    if (r.usage?.cpu != null) cpu = (cpu ?? 0) + r.usage.cpu;
+    mem += r.usage?.mem ?? 0;
+    if (!top || (r.usage?.mem ?? 0) > (top.usage?.mem ?? 0)) top = r;
+  }
+  const topName = top ? (top.port ? `:${top.port} ${shortCmd(top.root.cmd).split(' ')[0] || top.proc.name}` : top.name) : '';
+  $('#k-cpu').textContent = fmtCpu(cpu);
+  $('#k-cpu-bar').style.width = Math.min(100, cpu ?? 0) + '%';
+  $('#k-cpu-bar').className = cpuLevel(cpu);
+  $('#k-cpu-sub').innerHTML = cpu == null ? 'đang đo…' : `của cả máy · ${state.cores} nhân`;
+  const ramPct = state.totalMem ? (mem / state.totalMem) * 100 : 0;
+  $('#k-ram').innerHTML = `${fmtMem(mem)}<small>${fmtPct(ramPct)}</small>`;
+  $('#k-ram-bar').style.width = Math.min(100, ramPct) + '%';
+  $('#k-ram-bar').className = ramLevel(ramPct);
+  $('#k-ram-sub').innerHTML = top ? `nặng nhất: <b>${esc(topName)}</b> ${fmtMem(top.usage?.mem)}` : `máy có ${fmtMem(state.totalMem)}`;
+  $('#k-ports').textContent = devPorts.length;
+  $('#k-ports-sub').textContent = `${state.ports.length} cổng tính cả hệ thống`;
+  const running = state.apps.filter((a) => a.running).length;
+  $('#k-apps').innerHTML = `${running}<small>/ ${state.apps.length}</small>`;
+  $('#k-apps-sub').textContent = state.apps.length ? state.apps.filter((a) => a.running).map((a) => a.name).join(', ') || 'chưa bật app nào' : 'chưa lưu app nào';
 }
 
 function render() {
   if (!state) return;
-  $('#meta').textContent = `${OS[state.platform] || state.platform} · agent v${state.version} · cập nhật ${new Date(state.at).toLocaleTimeString('vi-VN')}`;
+  $('#meta').textContent = `${OS[state.platform] || state.platform} · agent v${state.version} · ${new Date(state.at).toLocaleTimeString('vi-VN')}`;
 
+  // apps
   $('#apps-count').textContent = state.apps.length ? `${state.apps.filter((a) => a.running).length}/${state.apps.length} đang chạy` : '';
   $('#apps-empty').hidden = state.apps.length > 0;
   $('#apps').innerHTML = state.apps.map((a) => {
     const link = a.url || (a.port ? `http://localhost:${a.port}` : '');
-    return `<div class="app">
-      <div class="app-top"><span class="dot ${a.running ? 'on' : ''}"></span><b>${esc(a.name)}</b><span class="sp"></span>
+    return `<div class="app ${a.running ? 'on' : ''}">
+      <div class="app-top"><b>${esc(a.name)}</b><span class="sp"></span>
         <button class="btn bare" data-act="app-edit" data-id="${esc(a.id)}">Sửa</button>
         <button class="btn bare stop" data-act="app-remove" data-id="${esc(a.id)}" title="Xoá khỏi danh sách">Xoá</button></div>
-      <div class="state ${a.running ? 'on' : ''}">${a.running ? `đang chạy · cổng ${a.port}` : a.port ? `tắt · cổng ${a.port}` : 'không theo dõi cổng'}</div>
+      <div class="state ${a.running ? 'on' : ''}"><span class="dot ${a.running ? 'on' : ''}"></span>${a.running ? `Đang chạy · cổng ${a.port}` : a.port ? `Đang tắt · cổng ${a.port}` : 'Không theo dõi cổng'}</div>
       <div class="mono" title="${esc(a.cmd)}">› ${esc(a.cmd)}</div>
       <div class="mono" title="${esc(a.cwd)}">${esc(a.cwd)}</div>
       <div class="actions">
@@ -398,50 +545,64 @@ function render() {
   }).join('');
 
   const all = $('#all-ports').checked;
-  const ports = state.ports.filter((p) => all || (p.proc.dev && !p.proc.protected) || (p.root.dev && !p.root.protected));
-  $('#ports-count').textContent = `${ports.length}${all ? '' : ` dev · ${state.ports.length} tổng`}`;
+  const isDevPort = (p) => (p.proc.dev && !p.proc.protected) || (p.root.dev && !p.root.protected);
+  const devPorts = state.ports.filter(isDevPort);
+  const ports = all ? state.ports : devPorts;
+  const procs = state.processes;
+  renderKpis([...devPorts, ...procs.filter((p) => !p.protected)], devPorts);
+
+  // bars of both tables share one scale, so a row is comparable across them
+  const shown = [...ports.filter((p) => !p.root.protected), ...procs.filter((p) => !p.protected)];
+  const max = {
+    cpu: Math.max(0, ...shown.map((r) => r.usage?.cpu ?? 0)),
+    mem: Math.max(0, ...shown.map((r) => r.usage?.mem ?? 0)),
+  };
+  if (!shown.length) { max.cpu = Math.max(0, ...ports.map((r) => r.usage?.cpu ?? 0)); max.mem = Math.max(0, ...ports.map((r) => r.usage?.mem ?? 0)); }
+  // floors, so near-idle rows keep near-empty bars instead of one tiny value filling the scale
+  max.cpu = Math.max(max.cpu, 5);
+  max.mem = Math.max(max.mem, (state.totalMem || 0) * 0.05);
+
+  $('#ports-count').textContent = all ? `${ports.length} cổng` : `${ports.length} cổng dev · ${state.ports.length} tính cả hệ thống`;
   $('#ports-empty').hidden = ports.length > 0;
   const appByPort = new Map(state.apps.filter((a) => a.port).map((a) => [Number(a.port), a]));
-  $('#ports').innerHTML = sorted(ports, 'ports').map((p) => {
+  $('#ports').innerHTML = sorted(ports).map((p) => {
     const app = appByPort.get(p.port);
     const prot = p.root.protected;
-    const web = !prot && (p.proc.dev || p.root.dev); // "Mở" only for dev servers; services on other ports are rarely web pages
+    const web = !prot && (p.proc.dev || p.root.dev); // "Mở" only for dev servers; other services are rarely web pages
     const chips = [
-      app ? `<span class="chip">${esc(app.name)}</span>` : '',
+      app ? `<span class="chip app">${esc(app.name)}</span>` : '',
       p.local ? '' : '<span class="chip warn" title="Máy khác trong mạng LAN cũng truy cập được">LAN</span>',
-      prot ? '<span class="chip">được bảo vệ</span>' : '',
+      prot ? '<span class="chip" title="Hệ thống / công cụ AI / VS Code / chính hub: không tắt từ đây">được bảo vệ</span>' : '',
     ].join('');
     return `<tr class="${prot ? 'prot' : ''}">
       <td class="port">${p.port}</td>
-      <td class="name"><div class="line"><span class="pname" title="${esc(p.proc.name)}">${esc(p.proc.name)}</span><span class="num">#${p.proc.pid}</span></div><div class="chips">${chips}</div></td>
+      <td class="name"><div class="line"><span class="pname" title="${esc(p.proc.name)}">${esc(p.proc.name)}</span><span class="pid">#${p.proc.pid}</span></div><div class="chips">${chips}</div></td>
       ${cmdCell(p.proc.cmd)}
-      <td class="num">${when(p.proc.started)}</td>
-      ${usageCells(p.usage, prot ? 1 : p.tree)}
+      <td class="when">${when(p.proc.started)}</td>
+      ${usageCells(p.usage, prot ? 1 : p.tree, max)}
       <td class="act">
         ${web ? `<a class="btn" href="http://localhost:${p.port}" target="_blank" rel="noopener">Mở ↗</a>` : ''}
         ${prot ? '' : `<button class="btn stop" data-act="kill" data-pid="${p.root.pid}" data-label="cổng ${p.port} (${esc(shortCmd(p.root.cmd) || p.root.name)})" title="Tắt ${p.tree} tiến trình (#${p.root.pid} và con)">■ Tắt${p.tree > 1 ? ` (${p.tree})` : ''}</button>`}
       </td></tr>`;
   }).join('');
 
-  const procs = state.processes;
-  $('#procs-count').textContent = procs.length ? String(procs.length) : '';
   $('#procs-empty').hidden = procs.length > 0;
-  $('#procs').innerHTML = sorted(procs, 'procs').map((p) => {
+  $('#procs').innerHTML = sorted(procs).map((p) => {
     const chips = [
       p.automation ? '<span class="chip warn">trình duyệt tự động hoá</span>' : '',
       p.tree > 1 ? `<span class="chip">${p.tree} tiến trình</span>` : '',
       p.protected ? '<span class="chip" title="Công cụ AI / VS Code / chính hub: không tắt từ đây">được bảo vệ</span>' : '',
     ].join('');
     return `<tr class="${p.protected ? 'prot' : ''}">
-      <td class="num">${p.pid}</td>
+      <td class="pid">${p.pid}</td>
       <td class="name"><div class="line"><span class="pname" title="${esc(p.name)}">${esc(p.name)}</span></div><div class="chips">${chips}</div></td>
       ${cmdCell(p.cmd)}
-      <td class="num">${when(p.started)}</td>
-      ${usageCells(p.usage, p.protected ? 1 : p.tree)}
+      <td class="when">${when(p.started)}</td>
+      ${usageCells(p.usage, p.protected ? 1 : p.tree, max)}
       <td class="act">${p.protected ? '' : `<button class="btn stop" data-act="kill" data-pid="${p.pid}" data-label="${esc(p.name)} #${p.pid}">■ Tắt${p.tree > 1 ? ` (${p.tree})` : ''}</button>`}</td>
     </tr>`;
   }).join('');
-  paintSortHeaders();
+  paintSort();
   renderUpdate();
 }
 

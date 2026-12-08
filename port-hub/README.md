@@ -50,7 +50,9 @@ Cần **Node.js 18 trở lên**. Lệnh cài cũng có trên trang (nút "Chép"
 - **CPU / RAM:** tính cho cả nhóm tiến trình mà nút Tắt sẽ tắt. Dòng được bảo vệ thì chỉ tính tiến trình đó.
   - CPU là % của cả máy (100% = mọi nhân đều bận, giống Task Manager), đo bằng chênh lệch thời gian CPU giữa hai lần quét. Lần quét đầu hiện "…".
   - RAM ghi MB và % RAM của máy. CPU ≥ 25% tô đỏ.
-- **Sắp xếp:** bấm tiêu đề cột (Cổng/PID, Tiến trình, Bật lúc, CPU, RAM). Bấm lần nữa để đảo chiều. Lựa chọn được nhớ trong trình duyệt.
+- **Tóm tắt** (4 ô trên cùng): CPU và RAM của mọi app dev (không tính hệ thống) so với cả máy, kèm thanh đo; app nặng nhất; số cổng dev; số app đã lưu đang chạy.
+- **Xếp theo:** Số cổng · Tốn RAM nhất · Tốn CPU nhất · Mới bật · Tên A–Z. Áp dụng cho cả hai bảng. Bấm lại cùng nút (hoặc tiêu đề cột) để đảo chiều. Lựa chọn được nhớ trong trình duyệt.
+- Thanh trong ô CPU/RAM so với dòng nặng nhất đang hiện (sàn 5% CPU / 5% RAM máy), để nhìn là thấy cái nào ngốn nhất.
 
 Nút ■ Tắt tắt cả cây tiến trình. Nó leo lên các tiến trình khởi chạy `npm` / `npx` / `cmd /c` / `sh -c` để không còn tiến trình mồ côi. Số trong ngoặc, ví dụ "Tắt (3)", là số tiến trình sẽ bị tắt.
 - Windows: `taskkill /T /F`.
