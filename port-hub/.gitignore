@@ -1,0 +1,5 @@
+logs/
+logs-hub.txt
+node_modules/
+# per machine (paths differ): copy apps.example.json or add apps from the page
+apps.json

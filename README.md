@@ -9,6 +9,7 @@ Các công cụ nhỏ dạng trang tĩnh (HTML/CSS/JS), deploy bằng Vercel. Kh
 - [Thêm tool mới](#thêm-tool-mới)
 - [Chạy thử ở máy](#chạy-thử-ở-máy)
 - [Deploy](#deploy)
+- [Công cụ chạy trên máy (không đăng web)](#công-cụ-chạy-trên-máy-không-đăng-web)
 
 ## Danh sách tool
 
@@ -29,6 +30,8 @@ assets/kit.js       hàm dùng chung (ES module): chọn/kéo thả file, tải 
 assets/vendor/      thư viện để sẵn, không gọi CDN: pdf.js 6.5 (legacy build), pdf-lib 1.17, docx-preview 0.4, JSZip 3.10
 favicon.svg
 vercel.json         cleanUrls + trailingSlash
+.vercelignore       thư mục chỉ chạy trên máy, Vercel bỏ qua (port-hub/)
+port-hub/           Port Hub: server Node chạy trên máy, xem mục cuối
 <ten-tool>/
   index.html        mỗi tool một thư mục, tự chứa
 ```
@@ -53,3 +56,13 @@ Mở http://localhost:3000.
 ## Deploy
 
 Repo đã được import vào Vercel (Framework Preset: **Other**, không có build command, output directory để trống). Mỗi lần push lên `main` thì Vercel deploy bản production. Push lên branch khác thì Vercel tạo bản preview có link riêng.
+
+## Công cụ chạy trên máy (không đăng web)
+
+Những công cụ cần quyền trên máy (tắt/bật tiến trình…) thì một trang web tĩnh không làm được. Chúng nằm trong repo nhưng được liệt kê trong `.vercelignore` nên không lên Vercel, và không có trong `TOOLS` của `site.js`.
+
+| Tool | Thư mục | Chạy trên | Cần |
+|---|---|---|---|
+| Port Hub: xem cổng / tiến trình chạy ngầm, tắt/bật app dev | `port-hub/` | Windows, macOS | Node.js 18+ |
+
+Hướng dẫn: [port-hub/README.md](port-hub/README.md).

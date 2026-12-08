@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Port Hub</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --line: #e4e7ec; --text: #1d2433; --muted: #667085; --soft: #f1f3f6;
+    --accent: #2f6fed; --ok: #14a35a; --warn: #c27c0e; --bad: #d4383b; --chip: #eef2ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #11141a; --panel: #181c24; --line: #2a303b; --text: #e6e9ef; --muted: #8e97a8; --soft: #1f242e; --chip: #232a3a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 24px;
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
+  header .sp { flex: 1; }
+  #stamp { color: var(--muted); font-size: 12.5px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 22px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .sec-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .sec-head h2 { font-size: 14.5px; margin: 0; }
+  .sec-head .count { color: var(--muted); font-size: 12.5px; }
+  .sec-head .sp { flex: 1; }
+  .hint { color: var(--muted); font-size: 12.5px; padding: 14px 16px; }
+  button, .btn { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    padding: 5px 10px; border-radius: 7px; cursor: pointer; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+  button:hover, .btn:hover { background: var(--soft); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+  .danger { color: var(--bad); }
+  .danger:hover { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); }
+  .go { color: var(--ok); }
+  label.tog { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); cursor: pointer; user-select: none; }
+
+  /* apps */
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; padding: 14px 16px; }
+  .app { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
+  .app-top { display: flex; align-items: center; gap: 8px; }
+  .app-top b { font-size: 14px; }
+  .app-top .sp { flex: 1; }
+  .app-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app > .state { margin: -4px 0 2px 17px; }
+  .ghost { border-color: transparent; background: none; padding: 3px 7px; color: var(--muted); }
+  .ghost.danger:hover { color: var(--bad); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .state { font-size: 12px; color: var(--muted); }
+  .state.on { color: var(--ok); }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+  .app .mono { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; background: var(--soft); }
+  tr:last-child td { border-bottom: 0; }
+  td.port { font-weight: 700; font-variant-numeric: tabular-nums; width: 76px; }
+  td.cmd { max-width: 460px; }
+  td.cmd .mono { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  td.num { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  td.act { text-align: right; white-space: nowrap; }
+  td.act > * { margin-left: 4px; }
+  .pname { font-weight: 600; }
+  .chip { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--chip); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+  .chip.lan { background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); }
+  .chip.prot { background: var(--soft); }
+  tr.prot td { opacity: .62; }
+
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0; width: min(560px, 94vw); }
+  dialog::backdrop { background: rgb(0 0 0 / .35); }
+  dialog form { display: grid; gap: 12px; padding: 18px 20px; }
+  dialog h3 { margin: 0 0 4px; font-size: 15px; }
+  dialog label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  dialog input { font: inherit; font-size: 13.5px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  dialog .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  #log-dlg { width: min(900px, 96vw); }
+  #log-text { margin: 0; padding: 14px 18px; max-height: 65vh; overflow: auto; background: var(--bg); white-space: pre-wrap; word-break: break-all; }
+  .log-head { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .log-head b { flex: 1; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  @media (max-width: 760px) { .hide-sm { display: none; } header, main { padding-left: 12px; padding-right: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Port Hub</h1>
+  <span id="stamp">đang quét…</span>
+  <span class="sp"></span>
+  <label class="tog"><input type="checkbox" id="auto" checked> Tự làm mới 5s</label>
+  <button id="refresh">Làm mới</button>
+</header>
+
+<main>
+  <section>
+    <div class="sec-head">
+      <h2>App đã lưu</h2><span class="count" id="apps-count"></span><span class="sp"></span>
+      <button class="primary" id="add-app">+ Thêm app</button>
+    </div>
+    <div class="apps" id="apps"></div>
+    <div class="hint" id="apps-empty" hidden>Chưa có app nào. Bấm “+ Thêm app” để lưu lệnh chạy (ví dụ <span class="mono">npm run dev</span>), sau đó bật/tắt bằng một nút.</div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>Cổng đang mở</h2><span class="count" id="ports-count"></span><span class="sp"></span>
+      <label class="tog"><input type="checkbox" id="all-ports"> Hiện cả cổng của hệ thống / app khác</label>
+    </div>
+    <table>
+      <thead><tr><th>Cổng</th><th>Tiến trình</th><th class="hide-sm">Lệnh</th><th class="hide-sm">Bật lúc</th><th class="hide-sm">RAM</th><th></th></tr></thead>
+      <tbody id="ports"></tbody>
+    </table>
+    <div class="hint" id="ports-empty" hidden>Không có cổng dev nào đang mở.</div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>Tiến trình chạy ngầm</h2><span class="count" id="procs-count"></span><span class="sp"></span>
+      <span class="state">node, python, java… và trình duyệt tự động hoá (headless) không mở cổng</span>
+    </div>
+    <table>
+      <thead><tr><th>PID</th><th>Tiến trình</th><th class="hide-sm">Lệnh</th><th class="hide-sm">Bật lúc</th><th class="hide-sm">RAM</th><th></th></tr></thead>
+      <tbody id="procs"></tbody>
+    </table>
+    <div class="hint" id="procs-empty" hidden>Không có tiến trình dev nào chạy ngầm.</div>
+  </section>
+</main>
+
+<dialog id="app-dlg">
+  <form method="dialog" id="app-form">
+    <h3 id="app-dlg-title">Thêm app</h3>
+    <input type="hidden" name="id">
+    <label>Tên<input name="name" required placeholder="Web (dev)"></label>
+    <label>Thư mục<input name="cwd" required placeholder="F:\code\my-app  hoặc  ~/code/my-app" class="mono"></label>
+    <label>Lệnh chạy<input name="cmd" required placeholder="npm run dev" class="mono"></label>
+    <div class="row">
+      <label>Cổng (để biết đang bật hay tắt)<input name="port" type="number" min="1" max="65535" placeholder="5173"></label>
+      <label>Link mở (tuỳ chọn)<input name="url" placeholder="http://localhost:5173/"></label>
+    </div>
+    <div class="foot">
+      <button type="button" id="app-cancel">Huỷ</button>
+      <button class="primary" type="submit">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="log-dlg">
+  <div class="log-head"><b id="log-title">Log</b><button id="log-reload">Tải lại</button><button id="log-close">Đóng</button></div>
+  <pre id="log-text" class="mono"></pre>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let state = null, busy = false, logId = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-hub': '1' }, body: JSON.stringify(body) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || j.error) throw new Error(j.error || res.statusText);
+  return j;
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+const mb = (b) => b ? Math.round(b / 1048576) + ' MB' : '';
+function ago(iso) {
+  if (!iso) return '';
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return 'vừa xong';
+  if (s < 3600) return Math.floor(s / 60) + ' phút trước';
+  if (s < 86400) return Math.floor(s / 3600) + ' giờ trước';
+  return Math.floor(s / 86400) + ' ngày trước';
+}
+const when = (iso) => iso ? `<span title="${esc(new Date(iso).toLocaleString('vi-VN'))}">${ago(iso)}</span>` : '';
+/** "C:\Program Files\nodejs\node.exe" "C:\...\vite\bin\vite.js" --port 5181  →  node vite.js --port 5181 */
+function shortCmd(cmd) {
+  if (!cmd) return '';
+  const parts = cmd.match(/"[^"]*"|\S+/g) || [];
+  return parts.map((p) => {
+    const q = p.replace(/^"|"$/g, '');
+    if (/[\\/]/.test(q) && !/^--?[\w-]+=/.test(q)) return q.split(/[\\/]+/).filter(Boolean).pop().replace(/\.exe$/i, '');
+    return q;
+  }).join(' ').slice(0, 400);
+}
+function cmdCell(cmd) {
+  return `<td class="cmd hide-sm"><span class="mono" title="${esc(cmd)}">${esc(shortCmd(cmd))}</span></td>`;
+}
+
+function render() {
+  if (!state) return;
+  // apps
+  $('#apps-count').textContent = state.apps.length ? `${state.apps.filter((a) => a.running).length}/${state.apps.length} đang chạy` : '';
+  $('#apps-empty').hidden = state.apps.length > 0;
+  $('#apps').innerHTML = state.apps.map((a) => {
+    const link = a.url || (a.port ? `http://localhost:${a.port}` : '');
+    return `<div class="app">
+      <div class="app-top"><span class="dot ${a.running ? 'on' : ''}"></span><b>${esc(a.name)}</b>
+        <span class="sp"></span>
+        <button class="ghost" data-act="app-edit" data-id="${esc(a.id)}">Sửa</button>
+        <button class="ghost danger" data-act="app-remove" data-id="${esc(a.id)}" title="Xoá khỏi danh sách">Xoá</button></div>
+      <div class="state ${a.running ? 'on' : ''}">${a.running ? `đang chạy · cổng ${a.port}` : a.port ? `tắt · cổng ${a.port}` : 'không theo dõi cổng'}</div>
+      <div class="mono" title="${esc(a.cmd)}">› ${esc(a.cmd)}</div>
+      <div class="mono" title="${esc(a.cwd)}">${esc(a.cwd)}</div>
+      <div class="actions">
+        ${a.running ? `<button class="danger" data-act="app-stop" data-id="${esc(a.id)}">■ Tắt</button>` : `<button class="go" data-act="app-start" data-id="${esc(a.id)}">▶ Bật</button>`}
+        ${link && a.running ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Mở ↗</a>` : ''}
+        <button data-act="app-log" data-id="${esc(a.id)}">Log</button>
+        <button data-act="app-folder" data-id="${esc(a.id)}">Thư mục</button>
+      </div></div>`;
+  }).join('');
+
+  // ports
+  const all = $('#all-ports').checked;
+  const ports = state.ports.filter((p) => all || (p.proc.dev && !p.proc.protected) || p.root.dev && !p.root.protected);
+  $('#ports-count').textContent = `${ports.length}${all ? '' : ` dev · ${state.ports.length} tổng`}`;
+  $('#ports-empty').hidden = ports.length > 0;
+  const appByPort = new Map(state.apps.filter((a) => a.port).map((a) => [Number(a.port), a]));
+  $('#ports').innerHTML = ports.map((p) => {
+    const app = appByPort.get(p.port);
+    const prot = p.root.protected;
+    const http = !prot && (p.proc.dev || all);
+    return `<tr class="${prot ? 'prot' : ''}">
+      <td class="port">${p.port}</td>
+      <td><span class="pname">${esc(p.proc.name)}</span> <span class="num">#${p.proc.pid}</span>
+        ${app ? `<span class="chip">${esc(app.name)}</span>` : ''}
+        ${p.local ? '' : '<span class="chip lan" title="Máy khác trong mạng LAN cũng truy cập được">LAN</span>'}
+        ${prot ? '<span class="chip prot">được bảo vệ</span>' : ''}</td>
+      ${cmdCell(p.proc.cmd)}
+      <td class="num hide-sm">${when(p.proc.started)}</td>
+      <td class="num hide-sm">${mb(p.proc.mem)}</td>
+      <td class="act">
+        ${http ? `<a class="btn" href="http://localhost:${p.port}" target="_blank" rel="noopener">Mở ↗</a>` : ''}
+        ${prot ? '' : `<button class="danger" data-act="kill" data-pid="${p.root.pid}" data-label="cổng ${p.port} (${esc(shortCmd(p.root.cmd) || p.root.name)})" title="Tắt ${p.tree} tiến trình (#${p.root.pid} và con)">■ Tắt${p.tree > 1 ? ` (${p.tree})` : ''}</button>`}
+      </td></tr>`;
+  }).join('');
+
+  // processes
+  const procs = state.processes;
+  $('#procs-count').textContent = procs.length ? String(procs.length) : '';
+  $('#procs-empty').hidden = procs.length > 0;
+  $('#procs').innerHTML = procs.map((p) => `<tr class="${p.protected ? 'prot' : ''}">
+      <td class="num">${p.pid}</td>
+      <td><span class="pname">${esc(p.name)}</span>
+        ${p.automation ? '<span class="chip lan">trình duyệt tự động hoá</span>' : ''}
+        ${p.tree > 1 ? `<span class="chip">${p.tree} tiến trình</span>` : ''}
+        ${p.protected ? '<span class="chip prot">công cụ AI / VS Code / hub — không tắt từ đây</span>' : ''}</td>
+      ${cmdCell(p.cmd)}
+      <td class="num hide-sm">${when(p.started)}</td>
+      <td class="num hide-sm">${mb(p.mem)}</td>
+      <td class="act">${p.protected ? '' : `<button class="danger" data-act="kill" data-pid="${p.pid}" data-label="${esc(p.name)} #${p.pid}">■ Tắt${p.tree > 1 ? ` (${p.tree})` : ''}</button>`}</td>
+    </tr>`).join('');
+
+  $('#stamp').textContent = 'cập nhật ' + new Date(state.at).toLocaleTimeString('vi-VN');
+}
+
+async function load() {
+  if (busy) return;
+  busy = true;
+  try { state = await api('/api/state'); render(); }
+  catch (e) { $('#stamp').textContent = 'lỗi: ' + e.message; }
+  finally { busy = false; }
+}
+
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-act]');
+  if (!b) return;
+  const { act, id, pid, label } = b.dataset;
+  const app = state?.apps.find((a) => a.id === id);
+  try {
+    if (act === 'kill') {
+      if (!confirm(`Tắt ${label}?`)) return;
+      b.disabled = true;
+      const r = await api('/api/kill', { pid: Number(pid) });
+      toast(r.ok ? `Đã tắt ${label}` : (r.out || 'Không tắt được'));
+    } else if (act === 'app-start') {
+      b.disabled = true;
+      await api('/api/apps/start', { id });
+      toast(`Đang bật ${app.name}…` + (app.port ? ` (chờ cổng ${app.port})` : ''));
+      for (let i = 0; i < 20 && app.port; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        await load();
+        if (state.apps.find((a) => a.id === id)?.running) { toast(`${app.name} đã chạy ở cổng ${app.port}`); break; }
+      }
+    } else if (act === 'app-stop') {
+      b.disabled = true;
+      const r = await api('/api/apps/stop', { id });
+      toast(r.ok ? `Đã tắt ${app.name}` : (r.out || 'Không tắt được'));
+    } else if (act === 'app-log') {
+      logId = id; $('#log-title').textContent = 'Log · ' + app.name; await showLog(); $('#log-dlg').showModal();
+    } else if (act === 'app-folder') {
+      await api('/api/open-folder', { id });
+    } else if (act === 'app-edit') {
+      openAppForm(app);
+    } else if (act === 'app-remove') {
+      if (!confirm(`Xoá "${app.name}" khỏi danh sách? (không xoá file, không tắt app)`)) return;
+      await api('/api/apps/remove', { id });
+    }
+  } catch (e) { toast(e.message); }
+  await load();
+});
+
+async function showLog() {
+  const { text } = await api('/api/log?id=' + encodeURIComponent(logId));
+  const pre = $('#log-text'); pre.textContent = text; pre.scrollTop = pre.scrollHeight;
+}
+$('#log-reload').onclick = () => showLog().catch((e) => toast(e.message));
+$('#log-close').onclick = () => $('#log-dlg').close();
+
+function openAppForm(app) {
+  const f = $('#app-form');
+  f.reset();
+  $('#app-dlg-title').textContent = app ? 'Sửa app' : 'Thêm app';
+  for (const k of ['id', 'name', 'cwd', 'cmd', 'port', 'url']) f.elements[k].value = app?.[k] ?? '';
+  $('#app-dlg').showModal();
+}
+$('#add-app').onclick = () => openAppForm(null);
+$('#app-cancel').onclick = () => $('#app-dlg').close();
+$('#app-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const data = Object.fromEntries(new FormData(ev.target));
+  try { await api('/api/apps/save', data); $('#app-dlg').close(); toast('Đã lưu'); await load(); }
+  catch (e) { toast(e.message); }
+});
+
+$('#refresh').onclick = load;
+$('#all-ports').onchange = render;
+setInterval(() => { if ($('#auto').checked && !document.hidden && !document.querySelector('dialog[open]')) load(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+load();
+</script>
+</body>
+</html>
