@@ -70,9 +70,21 @@ export function build(snapshot, { selfPid = process.pid, myUid = null } = {}) {
     return out;
   };
   const view = (p) => ({
-    pid: p.pid, ppid: p.ppid, name: p.name, cmd: p.cmd, started: p.started, mem: p.mem,
+    pid: p.pid, ppid: p.ppid, name: p.name, cmd: p.cmd, started: p.started, mem: p.mem, cpu: p.cpu ?? null,
     dev: isDev(p), protected: isProtected(p), automation: isAutomationBrowser(p),
   });
+  /** CPU % and RAM of what "Tắt" would stop: the whole tree. A protected root (services.exe…) counts only the process itself. */
+  const usage = (root, own) => {
+    const pids = root.protected ? [own.pid] : descendants(root.pid);
+    let mem = 0, cpu = null;
+    for (const pid of pids) {
+      const q = byPid.get(pid);
+      if (!q) continue;
+      mem += q.mem || 0;
+      if (q.cpu != null) cpu = (cpu ?? 0) + q.cpu;
+    }
+    return { mem, cpu };
+  };
 
   // ports: merge IPv4/IPv6 rows of the same port + pid
   const portMap = new Map();
@@ -88,7 +100,8 @@ export function build(snapshot, { selfPid = process.pid, myUid = null } = {}) {
     const root = rootOf(p);
     for (let c = p; c; c = c === root ? null : byPid.get(c.ppid)) portPids.add(c.pid);
     const local = e.addrs.every((a) => a === '127.0.0.1' || a === '::1' || a === 'localhost');
-    return { port: e.port, addrs: e.addrs, local, proc: view(p), root: view(root), tree: descendants(root.pid).length };
+    const rootView = view(root);
+    return { port: e.port, addrs: e.addrs, local, proc: view(p), root: rootView, tree: descendants(root.pid).length, usage: usage(rootView, p) };
   }).sort((a, b) => a.port - b.port);
 
   // dev processes that do not own a port, collapsed to the top of each group
@@ -103,7 +116,8 @@ export function build(snapshot, { selfPid = process.pid, myUid = null } = {}) {
     while (looseSet.has(r.ppid) && !portPids.has(r.ppid)) r = byPid.get(r.ppid);
     if (rootsSeen.has(r.pid)) continue;
     rootsSeen.add(r.pid);
-    processes.push({ ...view(r), tree: descendants(r.pid).length });
+    const v = view(r);
+    processes.push({ ...v, tree: descendants(r.pid).length, usage: usage(v, r) });
   }
   processes.sort((a, b) => (a.protected - b.protected) || String(b.started).localeCompare(String(a.started)));
 

@@ -17,6 +17,8 @@ $procs = @(Get-CimInstance Win32_Process | ForEach-Object {
     exe     = [string]$_.ExecutablePath
     started = $started
     mem     = [int64]$_.WorkingSetSize
+    # total CPU time used so far, in seconds (server.mjs turns the change between two scans into %)
+    cpuTime = [double]([double]$_.KernelModeTime + [double]$_.UserModeTime) / 1e7
   }
 })
 

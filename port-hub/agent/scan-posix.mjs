@@ -7,16 +7,26 @@ const run = (cmd, args) => new Promise((resolve) => {
     (err, out) => resolve(err && !out ? '' : String(out)));
 });
 
-/** `ps -axww -o pid=,ppid=,uid=,rss=,lstart=,command=`; lstart is always 5 words (e.g. "Mon Dec  8 10:07:23 2026") */
+/** ps `time` (cumulative CPU): "0:01.23", "123:45.67", "1:02:03.45" or "2-01:02:03" → seconds */
+export function parseCpuTime(s) {
+  let days = 0;
+  if (s.includes('-')) { const [d, rest] = s.split('-'); days = Number(d); s = rest; }
+  const parts = s.split(':').map(Number);
+  let sec = 0;
+  for (const n of parts) sec = sec * 60 + n;
+  return Number.isFinite(sec) ? sec + days * 86400 : null;
+}
+
+/** `ps -axww -o pid=,ppid=,uid=,rss=,time=,lstart=,command=`; lstart is always 5 words (e.g. "Mon Dec  8 10:07:23 2026") */
 export function parsePs(out) {
   const procs = [];
   for (const line of out.split('\n')) {
-    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.*)$/);
+    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([\d:.-]+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.*)$/);
     if (!m) continue;
-    const d = new Date(m[5].replace(/\s+/g, ' '));
+    const d = new Date(m[6].replace(/\s+/g, ' '));
     procs.push({
-      pid: Number(m[1]), ppid: Number(m[2]), uid: Number(m[3]), mem: Number(m[4]) * 1024,
-      started: isNaN(d) ? null : d.toISOString(), cmd: m[6].trim(), name: '', exe: '',
+      pid: Number(m[1]), ppid: Number(m[2]), uid: Number(m[3]), mem: Number(m[4]) * 1024, cpuTime: parseCpuTime(m[5]),
+      started: isNaN(d) ? null : d.toISOString(), cmd: m[7].trim(), name: '', exe: '',
     });
   }
   return procs;
@@ -51,7 +61,7 @@ export function parseLsof(out) {
 
 export async function scanPosix() {
   const [ps, comm, lsof] = await Promise.all([
-    run('ps', ['-axww', '-o', 'pid=,ppid=,uid=,rss=,lstart=,command=']),
+    run('ps', ['-axww', '-o', 'pid=,ppid=,uid=,rss=,time=,lstart=,command=']),
     run('ps', ['-axww', '-o', 'pid=,comm=']),
     run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pn']),
   ]);

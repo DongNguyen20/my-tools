@@ -4,6 +4,7 @@
 import http from 'node:http';
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanPosix } from './scan-posix.mjs';
@@ -15,7 +16,9 @@ const WIN = process.platform === 'win32';
 const APPS_FILE = path.join(DIR, 'apps.json');
 const LOG_DIR = path.join(DIR, 'logs');
 fs.mkdirSync(LOG_DIR, { recursive: true });
-const VERSION = '2';
+const VERSION = '3';
+// files the agent is made of, as served by the site under /port-hub/agent/ (used by the installer and by /api/update)
+const AGENT_FILES = WIN ? ['server.mjs', 'model.mjs', 'scan.ps1', 'scan-posix.mjs'] : ['server.mjs', 'model.mjs', 'scan-posix.mjs'];
 const SITE = 'https://my-tools-omega-sand.vercel.app';
 // pages allowed to call the API: the tool site, and the site served locally (`npx serve .` in the repo) for testing
 const ORIGINS = new Set([SITE, 'http://localhost:3000', 'http://127.0.0.1:3000',
@@ -39,7 +42,33 @@ function scanWindows() {
       });
   });
 }
-const scan = () => (WIN ? scanWindows() : scanPosix());
+// CPU %: change of each process's total CPU time since the previous scan, over the elapsed time and all cores
+// (100% = the whole machine busy, like Task Manager). The first scan has nothing to compare with: cpu = null.
+const CORES = os.cpus().length || 1;
+let cpuBase = { at: 0, times: new Map() };
+let cpuLast = new Map();
+function addCpu(snapshot) {
+  const now = Date.now();
+  const dt = (now - cpuBase.at) / 1000;
+  // scans closer than 1.5 s (two tabs, a click right after a refresh) reuse the last figures instead of noisy ones
+  if (cpuBase.at && dt < 1.5) {
+    for (const p of snapshot.procs) p.cpu = cpuLast.get(p.pid) ?? null;
+    return snapshot;
+  }
+  const times = new Map();
+  const last = new Map();
+  for (const p of snapshot.procs) {
+    if (p.cpuTime == null) { p.cpu = null; continue; }
+    times.set(p.pid, p.cpuTime);
+    const before = cpuBase.times.get(p.pid);
+    p.cpu = cpuBase.at && before != null ? Math.min(100, Math.max(0, ((p.cpuTime - before) / dt / CORES) * 100)) : null;
+    last.set(p.pid, p.cpu);
+  }
+  cpuBase = { at: now, times };
+  cpuLast = last;
+  return snapshot;
+}
+const scan = async () => addCpu(await (WIN ? scanWindows() : scanPosix()));
 const build = (snapshot) => buildModel(snapshot, { selfPid: process.pid, myUid: MY_UID });
 
 // ---------- stopping / starting ----------
@@ -147,6 +176,29 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // self-update: fetch the agent files from the site, swap them in, start the new agent, leave
+    if (req.method === 'POST' && url.pathname === '/api/update') {
+      const fresh = [];
+      for (const f of AGENT_FILES) {
+        const r = await fetch(`${SITE}/port-hub/agent/${f}`, { cache: 'no-store' });
+        const text = r.ok ? await r.text() : '';
+        if (!text.trim()) return send(res, 502, { error: `Không tải được ${f} (${r.status}).` });
+        fresh.push([f, text]);
+      }
+      for (const [f, text] of fresh) fs.writeFileSync(path.join(DIR, f + '.new'), text);
+      for (const [f] of fresh) fs.renameSync(path.join(DIR, f + '.new'), path.join(DIR, f));
+      send(res, 200, { ok: true });
+      // the new agent waits for this one to free the port (HUB_RETRY), so there is no gap the page would notice
+      setTimeout(() => {
+        spawn(process.execPath, [path.join(DIR, 'server.mjs')], {
+          cwd: DIR, detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, HUB_RETRY: '1' },
+        }).unref();
+        server.close();
+        setTimeout(() => process.exit(0), 200);
+      }, 100);
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/state') {
       const s = build(await scan());
       const listening = new Map(s.ports.map((p) => [p.port, p]));
@@ -154,7 +206,10 @@ const server = http.createServer(async (req, res) => {
         const row = a.port ? listening.get(Number(a.port)) : null;
         return { ...a, running: !!row, pid: row?.root.pid ?? null };
       });
-      return send(res, 200, { ports: s.ports, processes: s.processes, apps, platform: process.platform, version: VERSION, idleMin: IDLE_MIN, at: new Date().toISOString() });
+      return send(res, 200, {
+        ports: s.ports, processes: s.processes, apps, platform: process.platform, version: VERSION, idleMin: IDLE_MIN,
+        totalMem: os.totalmem(), cores: CORES, at: new Date().toISOString(),
+      });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/kill') {
@@ -231,7 +286,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 // started twice (button pressed again): the first one keeps the port, this one just leaves
+// After an update (HUB_RETRY) wait up to ~6 s for the old agent to free the port; otherwise the first agent keeps it.
+let retries = process.env.HUB_RETRY ? 20 : 0;
 server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE' && retries-- > 0) { setTimeout(() => server.listen(PORT, '127.0.0.1'), 300); return; }
   if (e.code === 'EADDRINUSE') { console.log(`Port Hub already running on ${PORT}.`); process.exit(0); }
   throw e;
 });

@@ -30,7 +30,10 @@ Cần **Node.js 18 trở lên**. Lệnh cài cũng có trên trang (nút "Chép"
 | macOS (Terminal) | `curl -fsSL https://my-tools-omega-sand.vercel.app/port-hub/install.sh \| bash` | `~/Library/Application Support/PortHub` + `~/Applications/Port Hub.app` |
 
 - Lệnh cài tải các file trong `agent/` từ chính trang web, đăng ký link `porthub://`, bật agent rồi mở trang.
-- Chạy lại lệnh cài để cập nhật agent. Danh sách app đã lưu không mất.
+- Cập nhật agent:
+  - Từ agent v3 trở đi, trang hiện nút **"Cập nhật agent"** khi có bản mới (`LATEST_AGENT` trong `index.html`). Agent tự tải file mới từ trang (`/api/update`) rồi tự khởi động lại.
+  - Agent cũ hơn thì chạy lại lệnh cài.
+  - Danh sách app đã lưu không mất.
 - Gỡ: chạy lệnh tương tự với `uninstall.ps1` / `uninstall.sh`. Lệnh gỡ xoá cả danh sách app đã lưu.
 - Thử bản trên máy (site chạy bằng `npx serve .` ở cổng 3000): trang tự hiện lệnh có `PORTHUB_SITE=…` để cài từ bản đó.
 
@@ -44,6 +47,10 @@ Cần **Node.js 18 trở lên**. Lệnh cài cũng có trên trang (nút "Chép"
 - **App đã lưu:** các lệnh hay dùng (ví dụ `npm run dev` của một repo). Có nút ▶ Bật / ■ Tắt, Mở link, Log, Thư mục, Sửa, Xoá.
 - **Cổng đang mở:** mặc định chỉ hiện cổng của tiến trình dev. Tích "Hiện cả cổng của hệ thống / app khác" để xem hết. Nhãn `LAN` nghĩa là máy khác trong mạng cũng vào được.
 - **Tiến trình chạy ngầm:** tiến trình dev không mở cổng, kể cả trình duyệt headless do công cụ tự động hoá bỏ lại. Mỗi nhóm cha–con gộp thành một dòng.
+- **CPU / RAM:** tính cho cả nhóm tiến trình mà nút Tắt sẽ tắt. Dòng được bảo vệ thì chỉ tính tiến trình đó.
+  - CPU là % của cả máy (100% = mọi nhân đều bận, giống Task Manager), đo bằng chênh lệch thời gian CPU giữa hai lần quét. Lần quét đầu hiện "…".
+  - RAM ghi MB và % RAM của máy. CPU ≥ 25% tô đỏ.
+- **Sắp xếp:** bấm tiêu đề cột (Cổng/PID, Tiến trình, Bật lúc, CPU, RAM). Bấm lần nữa để đảo chiều. Lựa chọn được nhớ trong trình duyệt.
 
 Nút ■ Tắt tắt cả cây tiến trình. Nó leo lên các tiến trình khởi chạy `npm` / `npx` / `cmd /c` / `sh -c` để không còn tiến trình mồ côi. Số trong ngoặc, ví dụ "Tắt (3)", là số tiến trình sẽ bị tắt.
 - Windows: `taskkill /T /F`.
@@ -81,7 +88,7 @@ Lưu trong `apps.json` ở thư mục cài, riêng từng máy. Thêm, sửa nga
 | `index.html` | trang tool (giao diện; gọi agent ở `127.0.0.1:7777`) |
 | `install.ps1` / `uninstall.ps1` | cài / gỡ agent trên Windows |
 | `install.sh` / `uninstall.sh` | cài / gỡ agent trên macOS |
-| `agent/server.mjs` | server HTTP + API (quét, tắt, bật, log, tắt hub, tự tắt khi rảnh) |
+| `agent/server.mjs` | server HTTP + API (quét + CPU %, tắt, bật, log, tắt hub, tự cập nhật, tự tắt khi rảnh) |
 | `agent/model.mjs` | phân loại tiến trình: dev / được bảo vệ / tắt từ đâu (không I/O) |
 | `agent/scan.ps1` | Windows: tiến trình + cổng LISTEN dạng JSON |
 | `agent/scan-posix.mjs` | macOS: đọc `ps` + `lsof` |

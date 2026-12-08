@@ -63,14 +63,31 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;background:var(--chip)}
 tr:last-child td{border-bottom:0}
-td.port{font-weight:700;font-variant-numeric:tabular-nums;width:70px}
-td.cmd{max-width:420px}
+/* fixed layout: the command column takes what is left and ellipsises, so the action buttons always fit */
+table{table-layout:fixed;min-width:760px}
+col.c-port{width:76px}col.c-pid{width:76px}col.c-name{width:30%}col.c-when{width:118px}col.c-cpu{width:78px}col.c-ram{width:118px}col.c-act{width:188px}
+th.sort{cursor:pointer;user-select:none;white-space:nowrap}
+th.sort:hover{color:var(--ink)}
+th.sort::after{content:'↕';margin-left:4px;opacity:.35;font-size:11px}
+th.sort[aria-sort=ascending]::after{content:'↑';opacity:1}
+th.sort[aria-sort=descending]::after{content:'↓';opacity:1}
+th.r,td.r{text-align:right}
+td.port{font-weight:700;font-variant-numeric:tabular-nums}
 td.cmd .mono{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+td.name{overflow:hidden}
+td.name .line{display:flex;align-items:center;gap:6px;min-width:0}
+td.name .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.name .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+td.name .chips:empty{display:none}
 td.num{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+td.num small{display:block;font-size:12px;opacity:.8}
+td.hot{color:var(--bad);font-weight:600}
 td.act{text-align:right;white-space:nowrap}
 td.act>*{margin-left:4px}
 .pname{font-weight:600}
-.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--chip);color:var(--mute);margin-left:6px;vertical-align:1px}
+.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.update{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));background:color-mix(in srgb,var(--acc) 8%,var(--panel));font-size:14px}
+.update .sp{flex:1}
 .chip.warn{background:color-mix(in srgb,var(--acc) 16%,var(--panel));color:color-mix(in srgb,var(--acc) 70%,var(--ink))}
 tr.prot td{opacity:.6}
 @media (max-width:760px){.hide-sm{display:none}}
@@ -135,6 +152,7 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 
   <!-- connected -->
   <div id="dash" hidden>
+    <div class="update" id="update" hidden></div>
     <div class="bar">
       <span class="status"><span class="dot on"></span>Đã kết nối</span>
       <span class="meta" id="meta"></span>
@@ -154,7 +172,8 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
         <div class="sec-head"><h2>Cổng đang mở</h2><span class="count" id="ports-count"></span><span class="sp"></span>
           <label class="tog"><input type="checkbox" id="all-ports"> Hiện cả cổng của hệ thống / app khác</label></div>
         <div class="tbl"><table>
-          <thead><tr><th>Cổng</th><th>Tiến trình</th><th class="hide-sm">Lệnh</th><th class="hide-sm">Bật lúc</th><th class="hide-sm">RAM</th><th></th></tr></thead>
+          <colgroup><col class="c-port"><col class="c-name"><col><col class="c-when"><col class="c-cpu"><col class="c-ram"><col class="c-act"></colgroup>
+          <thead><tr data-table="ports"><th class="sort" data-key="port">Cổng</th><th class="sort" data-key="name">Tiến trình</th><th>Lệnh</th><th class="sort" data-key="started">Bật lúc</th><th class="sort r" data-key="cpu">CPU</th><th class="sort r" data-key="mem">RAM</th><th></th></tr></thead>
           <tbody id="ports"></tbody>
         </table></div>
         <div class="hint" id="ports-empty" hidden>Không có cổng dev nào đang mở.</div>
@@ -163,7 +182,8 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
         <div class="sec-head"><h2>Tiến trình chạy ngầm</h2><span class="count" id="procs-count"></span><span class="sp"></span>
           <span class="state">node, python, java… và trình duyệt tự động hoá (headless) không mở cổng</span></div>
         <div class="tbl"><table>
-          <thead><tr><th>PID</th><th>Tiến trình</th><th class="hide-sm">Lệnh</th><th class="hide-sm">Bật lúc</th><th class="hide-sm">RAM</th><th></th></tr></thead>
+          <colgroup><col class="c-pid"><col class="c-name"><col><col class="c-when"><col class="c-cpu"><col class="c-ram"><col class="c-act"></colgroup>
+          <thead><tr data-table="procs"><th class="sort" data-key="pid">PID</th><th class="sort" data-key="name">Tiến trình</th><th>Lệnh</th><th class="sort" data-key="started">Bật lúc</th><th class="sort r" data-key="cpu">CPU</th><th class="sort r" data-key="mem">RAM</th><th></th></tr></thead>
           <tbody id="procs"></tbody>
         </table></div>
         <div class="hint" id="procs-empty" hidden>Không có tiến trình dev nào chạy ngầm.</div>
@@ -281,8 +301,78 @@ function shortCmd(cmd) {
     return q;
   }).join(' ').slice(0, 400);
 }
-const cmdCell = (cmd) => `<td class="cmd hide-sm"><span class="mono" title="${esc(cmd)}">${esc(shortCmd(cmd))}</span></td>`;
+const cmdCell = (cmd) => `<td class="cmd"><span class="mono" title="${esc(cmd)}">${esc(shortCmd(cmd))}</span></td>`;
 const OS = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
+const LATEST_AGENT = 3;
+
+/** CPU % and RAM (MB + share of the machine) of a row's whole group; `tree` = processes in it */
+function usageCells(u, tree) {
+  const group = tree > 1 ? ` (cả nhóm ${tree} tiến trình)` : '';
+  const cpu = u?.cpu;
+  const cpuTxt = cpu == null ? '…' : cpu < 0.1 ? '0%' : cpu < 10 ? cpu.toFixed(1) + '%' : Math.round(cpu) + '%';
+  const ramPct = u && state.totalMem ? (u.mem / state.totalMem) * 100 : null;
+  return `<td class="num r ${cpu >= 25 ? 'hot' : ''}" title="${cpu == null ? 'Đang đo, có số ở lần làm mới sau' : 'CPU của cả máy' + group}">${cpuTxt}</td>
+    <td class="num r" title="RAM${group}">${u ? mb(u.mem) : ''}${ramPct != null ? `<small>${ramPct < 0.1 ? '<0.1' : ramPct.toFixed(1)}% RAM</small>` : ''}</td>`;
+}
+
+// ---------- sorting (click a column header; remembered per table) ----------
+const SORT_KEY = 'porthub-sort';
+const sort = Object.assign({ ports: { key: 'port', dir: 1 }, procs: { key: 'mem', dir: -1 } }, JSON.parse(localStorage.getItem(SORT_KEY) || '{}'));
+const NUMERIC = new Set(['port', 'pid', 'cpu', 'mem']);
+function sortValue(row, key, table) {
+  const proc = table === 'ports' ? row.proc : row;
+  if (key === 'port') return row.port;
+  if (key === 'pid') return row.pid;
+  if (key === 'name') return proc.name.toLowerCase();
+  if (key === 'started') return proc.started ? Date.parse(proc.started) : 0;
+  if (key === 'cpu') return row.usage?.cpu ?? -1;
+  if (key === 'mem') return row.usage?.mem ?? proc.mem ?? 0;
+  return 0;
+}
+function sorted(rows, table) {
+  const { key, dir } = sort[table];
+  return [...rows].sort((a, b) => {
+    const x = sortValue(a, key, table), y = sortValue(b, key, table);
+    const c = NUMERIC.has(key) || key === 'started' ? x - y : String(x).localeCompare(String(y), 'vi');
+    return c * dir || sortValue(a, 'port' in a ? 'port' : 'pid', table) - sortValue(b, 'port' in b ? 'port' : 'pid', table);
+  });
+}
+function paintSortHeaders() {
+  for (const tr of document.querySelectorAll('tr[data-table]')) {
+    const s = sort[tr.dataset.table];
+    for (const th of tr.querySelectorAll('th.sort')) {
+      th.setAttribute('aria-sort', th.dataset.key === s.key ? (s.dir > 0 ? 'ascending' : 'descending') : 'none');
+    }
+  }
+}
+document.querySelectorAll('tr[data-table] th.sort').forEach((th) => (th.onclick = () => {
+  const t = th.closest('tr').dataset.table, k = th.dataset.key;
+  // numbers that matter most when big (CPU, RAM, newest first) start descending
+  sort[t] = sort[t].key === k ? { key: k, dir: -sort[t].dir } : { key: k, dir: ['cpu', 'mem', 'started'].includes(k) ? -1 : 1 };
+  localStorage.setItem(SORT_KEY, JSON.stringify(sort));
+  render();
+}));
+
+function renderUpdate() {
+  const box = $('#update');
+  const v = Number(state.version) || 0;
+  box.hidden = v >= LATEST_AGENT;
+  if (box.hidden) return;
+  box.innerHTML = v >= 3
+    ? `<span>Có bản agent mới (v${LATEST_AGENT}).</span><span class="sp"></span><button class="btn" id="do-update">Cập nhật agent</button>`
+    : `<span>Agent trên máy là bản cũ (v${v}): chưa có CPU %. Chạy lại lệnh cài một lần để cập nhật, từ bản này về sau cập nhật bằng một nút.</span><span class="sp"></span><button class="btn" id="show-install">Xem lệnh cài</button>`;
+  $('#do-update')?.addEventListener('click', async (ev) => {
+    ev.target.disabled = true;
+    try { await api('/api/update', {}); toast('Đang cập nhật agent…'); } catch (e) { toast(e.message); }
+    probing++;
+    await new Promise((r) => setTimeout(r, 1500));
+    await probe(10, 'Đang kết nối lại…');
+  });
+  $('#show-install')?.addEventListener('click', () => {
+    const pre = isMac ? $('#cmd-mac').textContent : $('#cmd-win').textContent;
+    navigator.clipboard.writeText(pre).then(() => toast('Đã chép lệnh cài: dán vào ' + (isMac ? 'Terminal' : 'PowerShell')));
+  });
+}
 
 function render() {
   if (!state) return;
@@ -312,20 +402,23 @@ function render() {
   $('#ports-count').textContent = `${ports.length}${all ? '' : ` dev · ${state.ports.length} tổng`}`;
   $('#ports-empty').hidden = ports.length > 0;
   const appByPort = new Map(state.apps.filter((a) => a.port).map((a) => [Number(a.port), a]));
-  $('#ports').innerHTML = ports.map((p) => {
+  $('#ports').innerHTML = sorted(ports, 'ports').map((p) => {
     const app = appByPort.get(p.port);
     const prot = p.root.protected;
+    const web = !prot && (p.proc.dev || p.root.dev); // "Mở" only for dev servers; services on other ports are rarely web pages
+    const chips = [
+      app ? `<span class="chip">${esc(app.name)}</span>` : '',
+      p.local ? '' : '<span class="chip warn" title="Máy khác trong mạng LAN cũng truy cập được">LAN</span>',
+      prot ? '<span class="chip">được bảo vệ</span>' : '',
+    ].join('');
     return `<tr class="${prot ? 'prot' : ''}">
       <td class="port">${p.port}</td>
-      <td><span class="pname">${esc(p.proc.name)}</span> <span class="num">#${p.proc.pid}</span>
-        ${app ? `<span class="chip">${esc(app.name)}</span>` : ''}
-        ${p.local ? '' : '<span class="chip warn" title="Máy khác trong mạng LAN cũng truy cập được">LAN</span>'}
-        ${prot ? '<span class="chip">được bảo vệ</span>' : ''}</td>
+      <td class="name"><div class="line"><span class="pname" title="${esc(p.proc.name)}">${esc(p.proc.name)}</span><span class="num">#${p.proc.pid}</span></div><div class="chips">${chips}</div></td>
       ${cmdCell(p.proc.cmd)}
-      <td class="num hide-sm">${when(p.proc.started)}</td>
-      <td class="num hide-sm">${mb(p.proc.mem)}</td>
+      <td class="num">${when(p.proc.started)}</td>
+      ${usageCells(p.usage, prot ? 1 : p.tree)}
       <td class="act">
-        ${!prot ? `<a class="btn" href="http://localhost:${p.port}" target="_blank" rel="noopener">Mở ↗</a>` : ''}
+        ${web ? `<a class="btn" href="http://localhost:${p.port}" target="_blank" rel="noopener">Mở ↗</a>` : ''}
         ${prot ? '' : `<button class="btn stop" data-act="kill" data-pid="${p.root.pid}" data-label="cổng ${p.port} (${esc(shortCmd(p.root.cmd) || p.root.name)})" title="Tắt ${p.tree} tiến trình (#${p.root.pid} và con)">■ Tắt${p.tree > 1 ? ` (${p.tree})` : ''}</button>`}
       </td></tr>`;
   }).join('');
@@ -333,17 +426,23 @@ function render() {
   const procs = state.processes;
   $('#procs-count').textContent = procs.length ? String(procs.length) : '';
   $('#procs-empty').hidden = procs.length > 0;
-  $('#procs').innerHTML = procs.map((p) => `<tr class="${p.protected ? 'prot' : ''}">
+  $('#procs').innerHTML = sorted(procs, 'procs').map((p) => {
+    const chips = [
+      p.automation ? '<span class="chip warn">trình duyệt tự động hoá</span>' : '',
+      p.tree > 1 ? `<span class="chip">${p.tree} tiến trình</span>` : '',
+      p.protected ? '<span class="chip" title="Công cụ AI / VS Code / chính hub: không tắt từ đây">được bảo vệ</span>' : '',
+    ].join('');
+    return `<tr class="${p.protected ? 'prot' : ''}">
       <td class="num">${p.pid}</td>
-      <td><span class="pname">${esc(p.name)}</span>
-        ${p.automation ? '<span class="chip warn">trình duyệt tự động hoá</span>' : ''}
-        ${p.tree > 1 ? `<span class="chip">${p.tree} tiến trình</span>` : ''}
-        ${p.protected ? '<span class="chip">công cụ AI / VS Code / hub — không tắt từ đây</span>' : ''}</td>
+      <td class="name"><div class="line"><span class="pname" title="${esc(p.name)}">${esc(p.name)}</span></div><div class="chips">${chips}</div></td>
       ${cmdCell(p.cmd)}
-      <td class="num hide-sm">${when(p.started)}</td>
-      <td class="num hide-sm">${mb(p.mem)}</td>
+      <td class="num">${when(p.started)}</td>
+      ${usageCells(p.usage, p.protected ? 1 : p.tree)}
       <td class="act">${p.protected ? '' : `<button class="btn stop" data-act="kill" data-pid="${p.pid}" data-label="${esc(p.name)} #${p.pid}">■ Tắt${p.tree > 1 ? ` (${p.tree})` : ''}</button>`}</td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
+  paintSortHeaders();
+  renderUpdate();
 }
 
 async function load() {
