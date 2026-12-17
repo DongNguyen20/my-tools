@@ -45,6 +45,17 @@
       icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="6" width="4.5" height="5" rx=".8"/><rect x="12.5" y="6" width="4.5" height="5" rx=".8"/><rect x="7" y="13" width="4.5" height="5" rx=".8"/><rect x="12.5" y="13" width="4.5" height="5" rx=".8"/>',
     },
     {
+      slug: 'anh-the',
+      cat: 'image',
+      input: { kind: 'image', many: true, does: n => (n > 1 ? `Cắt ${n} ảnh thẻ 3×4,6 cm rồi xếp lên giấy in` : 'Cắt ảnh thẻ 3×4,6 cm rồi xếp lên giấy in') },
+      name: 'Ảnh thẻ in giấy',
+      short: 'Cắt ảnh 3×4,6 cm, xếp lên giấy in',
+      desc: 'Căn khuôn mặt vào giữa khung ảnh thẻ 3×4,6 cm (hoặc 3×4, 4×6…), rồi tự xếp nhiều bản lên A4 hay giấy ảnh 10×15, xuất PDF hoặc JPG để in và cắt.',
+      tags: ['Ảnh', 'Ảnh thẻ', 'PDF', 'In ấn'],
+      color: '#0e7490',
+      icon: '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 18.5c.8-2.4 2.5-3.5 4.5-3.5s3.7 1.1 4.5 3.5"/>',
+    },
+    {
       slug: 'word-sang-pdf',
       cat: 'convert',
       input: { kind: 'docx', does: () => 'Lưu file Word thành PDF' },
