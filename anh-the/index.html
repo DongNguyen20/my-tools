@@ -26,6 +26,24 @@
 .mat .chk{color:#d6e6ea;font-size:14px;min-height:32px}
 .mat .chk input{accent-color:var(--acc)}
 .warn{font-size:13px;color:#ffd2c7;margin:0;text-align:center}
+.edhead{align-items:center}
+.edhead .nav{display:inline-flex;align-items:center;gap:8px;margin-left:auto}
+.edhead .nav .ghost{width:36px;padding:0;font-size:20px;line-height:1}
+#done{display:none;height:40px;padding:0 18px;font-size:15px}
+#full{display:none}
+@media (max-width:860px){#full{display:inline-block}}
+.pad{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.pad button{font:inherit;font-size:18px;width:48px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pad button:active{background:rgba(255,255,255,.22)}
+.pad button[data-zoom]{font-size:22px;font-weight:600}
+.pad button[data-zoom="-1"]{margin-left:8px}
+/* phone: the editor takes the whole screen while adjusting */
+.edcol.full{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:var(--mat)}
+.edcol.full #done{display:inline-block}
+.edcol.full #full{display:none}
+.edcol.full .mathead{margin-bottom:10px}
+.edcol.full .ed{gap:10px}
+body.editing{overflow:hidden}
 .sheets{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .sh{display:flex;flex-direction:column;gap:6px;align-items:center}
 .sh canvas{display:block;background:#fff;border-radius:2px;box-shadow:0 1px 0 rgba(0,0,0,.2),0 10px 24px rgba(0,0,0,.28)}
@@ -88,7 +106,8 @@
         <label class="f">Số bản mỗi ảnh</label>
         <div class="row">
           <div class="seg" id="copySeg">
-            <button data-v="fill" aria-pressed="true">Lấp đầy tờ</button>
+            <button data-v="one" aria-pressed="true">1 bản</button>
+            <button data-v="fill" aria-pressed="false">Lấp đầy tờ</button>
             <button data-v="fixed" aria-pressed="false">Tự nhập</button>
           </div>
           <input type="number" id="copies" min="1" max="200" step="1" value="4" aria-label="Số bản mỗi ảnh" style="width:90px" hidden>
@@ -118,18 +137,31 @@
     <section class="mat" aria-label="Căn chỉnh và xem trước">
       <div class="empty" id="empty">Thêm ảnh để căn chỉnh và xem tờ in ở đây.</div>
       <div class="studio" id="studio" hidden>
-        <div>
-          <div class="mathead"><span>Căn chỉnh</span><b id="edTitle"></b></div>
+        <div class="edcol" id="edcol">
+          <div class="mathead edhead">
+            <span>Căn chỉnh</span>
+            <span class="nav"><button class="ghost" id="prev" aria-label="Ảnh trước">‹</button><b id="edTitle"></b><button class="ghost" id="next" aria-label="Ảnh sau">›</button></span>
+            <button class="ghost" id="full">Toàn màn hình</button>
+            <button class="go" id="done">Xong</button>
+          </div>
           <div class="ed">
             <canvas id="ed" tabindex="0" aria-label="Khung cắt ảnh. Dùng phím mũi tên để di chuyển, phím + và − để phóng to, thu nhỏ."></canvas>
             <label class="zoom"><span>Thu</span><input type="range" id="zoom" min="0" max="100" step="0.5" value="0" aria-label="Phóng to"><span>Phóng</span></label>
+            <div class="pad" id="pad" aria-label="Chỉnh bằng nút, giữ nút để chỉnh liên tục">
+              <button data-move="-1,0" aria-label="Sang trái">◀</button>
+              <button data-move="0,-1" aria-label="Lên trên">▲</button>
+              <button data-move="0,1" aria-label="Xuống dưới">▼</button>
+              <button data-move="1,0" aria-label="Sang phải">▶</button>
+              <button data-zoom="-1" aria-label="Thu nhỏ">−</button>
+              <button data-zoom="1" aria-label="Phóng to">+</button>
+            </div>
             <div class="row" style="justify-content:center">
               <button class="ghost" id="center">Căn giữa</button>
               <button class="ghost" id="rotate">Xoay 90°</button>
               <label class="chk"><input type="checkbox" id="guide" checked> Khung gợi ý khuôn mặt</label>
             </div>
             <p class="warn" id="warn" hidden></p>
-            <p class="note" style="color:#bcd3d9;text-align:center;margin:0">Kéo ảnh để di chuyển · cuộn chuột hoặc chụm 2 ngón để phóng to</p>
+            <p class="note" style="color:#bcd3d9;text-align:center;margin:0">Kéo ảnh để di chuyển · cuộn chuột hoặc chụm 2 ngón để phóng to · giữ nút ◀▲▼▶ / −+ để chỉnh từng chút</p>
           </div>
         </div>
         <div>
@@ -154,7 +186,7 @@ const PAPERS = { A4: [210, 297], A5: [148, 210], '4R': [102, 152], '5R': [127, 1
 const PAPER_NAME = { A4: 'A4', A5: 'A5', '4R': '10×15', '5R': '13×18', Letter: 'Letter' };
 const MAX_ZOOM = 8;
 const PRINT_DPI = 600; // each photo is cut out at this density
-const S = { imgs: [], sel: null, w: 3, h: 4.6, ori: 'auto', copy: 'fill', fmt: 'pdf', busy: false };
+const S = { imgs: [], sel: null, w: 3, h: 4.6, ori: 'auto', copy: 'one', fmt: 'pdf', busy: false };
 let seq = 0;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -279,7 +311,7 @@ function drawEditor() {
   if (!m) return;
   const aspect = S.w / S.h;
   const avail = Math.max(160, (ed.parentElement.clientWidth || 400) - 2 * PAD);
-  const fh = Math.min(440, avail / aspect, Math.max(240, innerHeight * 0.55));
+  const fh = isFull() ? Math.min(avail / aspect, Math.max(200, innerHeight - 330)) : Math.min(440, avail / aspect, Math.max(240, innerHeight * 0.55));
   const fw = fh * aspect;
   const W = fw + 2 * PAD;
   const H = fh + 2 * PAD;
@@ -344,6 +376,8 @@ function drawEditor() {
   $('#zoom').value = String(Math.log(m.z) / Math.log(MAX_ZOOM) * 100);
   const i = S.imgs.indexOf(m);
   $('#edTitle').textContent = `Ảnh ${i + 1}/${S.imgs.length}`;
+  $('#prev').disabled = i === 0;
+  $('#next').disabled = i === S.imgs.length - 1;
   const dpi = Math.round(c.w / (S.w / 2.54));
   $('#warn').hidden = dpi >= 200;
   $('#warn').textContent = `Ảnh chỉ còn khoảng ${dpi} dpi ở cỡ này, in ra có thể bị mờ. Thử thu nhỏ hoặc dùng ảnh gốc to hơn.`;
@@ -441,6 +475,62 @@ function rotate(m) {
   edited();
 }
 
+/* ---------------- full-screen editor (phone) + button pad ---------------- */
+const phone = matchMedia('(max-width:860px)');
+const edcol = $('#edcol');
+const isFull = () => edcol.classList.contains('full');
+function openFull() {
+  if (isFull() || !selected()) return;
+  edcol.classList.add('full');
+  document.body.classList.add('editing');
+  drawEditor();
+}
+function closeFull() {
+  if (!isFull()) return;
+  edcol.classList.remove('full');
+  document.body.classList.remove('editing');
+  refresh();
+}
+$('#full').addEventListener('click', openFull);
+$('#done').addEventListener('click', closeFull);
+addEventListener('keydown', event => { if (event.key === 'Escape') closeFull(); });
+function step(by) {
+  const i = S.imgs.indexOf(selected()) + by;
+  if (i < 0 || i >= S.imgs.length) return;
+  S.sel = S.imgs[i].id;
+  drawEditor();
+  drawThumbs();
+}
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+
+// pad buttons nudge / zoom a little per press, and keep going while held
+let hold = 0;
+function padAct(button) {
+  const m = selected();
+  if (!m) return;
+  if (button.dataset.move) {
+    const [dx, dy] = button.dataset.move.split(',').map(Number);
+    const c = cropOf(m);
+    m.px += dx * c.w * 0.01;
+    m.py += dy * c.h * 0.01;
+  } else zoomAt(m, Number(button.dataset.zoom) > 0 ? 1.03 : 1 / 1.03);
+  edited();
+}
+const stopHold = () => { clearTimeout(hold); hold = 0; };
+$('#pad').addEventListener('pointerdown', event => {
+  const button = event.target.closest('button');
+  if (!button || event.button !== 0) return;
+  event.preventDefault();
+  stopHold();
+  padAct(button);
+  const again = delay => { hold = setTimeout(() => { padAct(button); again(50); }, delay); };
+  again(350);
+});
+for (const type of ['pointerup', 'pointerleave', 'pointercancel']) $('#pad').addEventListener(type, stopHold);
+$('#pad').addEventListener('contextmenu', event => event.preventDefault());
+$('#pad').addEventListener('click', event => { if (event.detail === 0 && event.target.closest('button')) padAct(event.target.closest('button')); }); // keyboard
+
 /* ---------------- list of photos ---------------- */
 const list = $('#list');
 makeSortable(list, {
@@ -459,9 +549,9 @@ list.addEventListener('click', event => {
     S.imgs.splice(S.imgs.indexOf(m), 1);
     if (S.sel === m.id) S.sel = S.imgs[0]?.id ?? null;
     refresh();
-  } else if (S.sel !== m.id) {
-    S.sel = m.id;
-    refresh();
+  } else {
+    if (S.sel !== m.id) { S.sel = m.id; refresh(); }
+    if (phone.matches) openFull();
   }
 });
 list.addEventListener('keydown', event => {
@@ -505,7 +595,7 @@ function layout() {
 /** Photos to print in order (each image repeated), split into sheets. */
 function sheetsOf(L) {
   const slots = L.c * L.r;
-  const k = S.copy === 'fill' ? Math.max(1, Math.floor(slots / S.imgs.length)) : Math.round(num('#copies', 1, 1, 200));
+  const k = S.copy === 'one' ? 1 : S.copy === 'fill' ? Math.max(1, Math.floor(slots / S.imgs.length)) : Math.round(num('#copies', 1, 1, 200));
   const all = S.imgs.flatMap(m => Array(k).fill(m));
   const out = [];
   for (let i = 0; i < all.length; i += slots) out.push(all.slice(i, i + slots));
@@ -577,6 +667,7 @@ function drawSheets() {
 
 function refresh() {
   const has = S.imgs.length > 0;
+  if (!has && isFull()) { edcol.classList.remove('full'); document.body.classList.remove('editing'); }
   $('#empty').hidden = has;
   $('#studio').hidden = !has;
   drawThumbs();
