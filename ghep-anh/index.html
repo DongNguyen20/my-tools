@@ -536,8 +536,8 @@ async function save(name,blob){
       if(e&&e.code==='rate_limited'){setMsg('Đang có một hộp thoại lưu file mở, thử lại sau giây lát.');return}
     }
   }
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
   setMsg(`Đã tạo ${name} (${mb} MB).`);
+  (await import('/assets/kit.js')).download(name,blob);
 }
 
 render();

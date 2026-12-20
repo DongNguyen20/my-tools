@@ -18,7 +18,47 @@ export function baseName(name, fallback = 'tai-lieu') {
   return base || fallback;
 }
 
-export function download(name, blob) {
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * Save a generated file. On iPhone/iPad a blob link often ends in "no app found"
+ * (in-app browsers, Chrome iOS), so open the share sheet instead (Save to Files, Print, Zalo…).
+ * Sharing needs a fresh tap after a long export, so if the tap has expired show a button for it.
+ */
+export async function download(name, blob) {
+  if (IOS && navigator.canShare) {
+    const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+    if (navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (error) {
+        if (error.name === 'AbortError') return;
+        if (error.name === 'NotAllowedError') { shareSheet(file); return; }
+      }
+    }
+  }
+  saveLink(name, blob);
+}
+
+function shareSheet(file) {
+  document.querySelector('.kit-share')?.remove();
+  const box = document.createElement('div');
+  box.className = 'kit-share';
+  box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+  box.innerHTML = `<div style="background:#fff;color:#0f172a;border-radius:16px;padding:18px;width:100%;max-width:420px;font:15px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.25)">
+    <div style="font-weight:600;margin-bottom:4px">File đã sẵn sàng</div>
+    <div style="color:#475569;margin-bottom:14px;word-break:break-all">${esc(file.name)}</div>
+    <button type="button" data-go style="width:100%;padding:13px;border:0;border-radius:10px;background:#0e7490;color:#fff;font:600 16px system-ui,sans-serif">Lưu / In file</button>
+    <button type="button" data-close style="width:100%;padding:11px;margin-top:8px;border:0;border-radius:10px;background:#f1f5f9;color:#334155;font:15px system-ui,sans-serif">Đóng</button>
+  </div>`;
+  box.querySelector('[data-go]').onclick = async () => {
+    try { await navigator.share({ files: [file] }); box.remove(); }
+    catch (error) { if (error.name !== 'AbortError') { box.remove(); saveLink(file.name, file); } }
+  };
+  box.querySelector('[data-close]').onclick = () => box.remove();
+  document.body.append(box);
+}
+
+function saveLink(name, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
