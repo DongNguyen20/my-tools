@@ -186,6 +186,7 @@ const PAPERS = { A4: [210, 297], A5: [148, 210], '4R': [102, 152], '5R': [127, 1
 const PAPER_NAME = { A4: 'A4', A5: 'A5', '4R': '10×15', '5R': '13×18', Letter: 'Letter' };
 const MAX_ZOOM = 8;
 const PRINT_DPI = 600; // each photo is cut out at this density
+const WORK_PX = 1600; // long side of the in-memory copy used for editing and previews
 const S = { imgs: [], sel: null, w: 3, h: 4.6, ori: 'auto', copy: 'one', fmt: 'pdf', busy: false };
 let seq = 0;
 
@@ -227,7 +228,7 @@ async function decode(file) {
     return await new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url; });
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
-/** Copy onto a canvas no larger than `max` px on the long side (keeps memory sane, still plenty for 600 dpi). */
+/** Copy onto a canvas no larger than `max` px on the long side. */
 function shrink(source, max) {
   const k = Math.min(1, max / Math.max(source.width, source.height));
   const canvas = document.createElement('canvas');
@@ -244,8 +245,13 @@ async function addFiles(files) {
     say(`Đang đọc ảnh ${i + 1}/${files.length}…`);
     await tick();
     try {
-      const src = shrink(await decode(files[i]), 3200);
-      S.imgs.push({ id: String(++seq), name: files[i].name, src, rot: 0, z: 1, px: null, py: null });
+      // Only a small working copy stays in memory (a full 12 MP photo costs ~45 MB of RAM);
+      // the export decodes the original file again, one photo at a time.
+      const full = await decode(files[i]);
+      const src = shrink(full, WORK_PX);
+      const scale = full.width / src.width;
+      full.close?.();
+      S.imgs.push({ id: String(++seq), name: files[i].name, file: files[i], scale, src, rot: 0, z: 1, px: null, py: null });
       if (S.imgs.length === 1) $('#fname').value = `anh-the-${baseName(files[i].name)}`;
     } catch { failed++; }
   }
@@ -289,6 +295,15 @@ function renderCrop(m, W, H) {
   ctx.scale(canvas.width / c.w, canvas.height / c.h);
   ctx.translate(-c.x, -c.y);
   drawRotated(ctx, m);
+  return canvas;
+}
+/** renderCrop from the original file (full resolution), falling back to the working copy. */
+async function printCrop(m, W, H) {
+  let full;
+  try { full = await decode(m.file); } catch { return renderCrop(m, W, H); }
+  const k = full.width / m.src.width;
+  const canvas = renderCrop({ ...m, src: full, px: m.px * k, py: m.py * k }, W, H);
+  full.close?.();
   return canvas;
 }
 function zoomAt(m, factor, fx = 0.5, fy = 0.5) { // fx, fy: point of the frame (0–1) that stays put
@@ -378,7 +393,7 @@ function drawEditor() {
   $('#edTitle').textContent = `Ảnh ${i + 1}/${S.imgs.length}`;
   $('#prev').disabled = i === 0;
   $('#next').disabled = i === S.imgs.length - 1;
-  const dpi = Math.round(c.w / (S.w / 2.54));
+  const dpi = Math.round(c.w * m.scale / (S.w / 2.54));
   $('#warn').hidden = dpi >= 200;
   $('#warn').textContent = `Ảnh chỉ còn khoảng ${dpi} dpi ở cỡ này, in ra có thể bị mờ. Thử thu nhỏ hoặc dùng ảnh gốc to hơn.`;
 }
@@ -692,7 +707,7 @@ $('#go').addEventListener('click', async () => {
     for (const [i, m] of S.imgs.entries()) {
       say(`Đang cắt ảnh ${i + 1}/${S.imgs.length}…`);
       await tick();
-      crops.set(m, renderCrop(m, W, H));
+      crops.set(m, await printCrop(m, W, H));
     }
     const lines = photos => ($('#cut').checked ? cutLines(L, photos.length) : []);
     if (S.fmt === 'pdf') {

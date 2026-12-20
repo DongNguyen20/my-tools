@@ -220,9 +220,11 @@ async function addFiles(list){
   for(let i=0;i<fs.length;i++){
     setMsg(`Đang đọc ảnh ${i+1}/${fs.length}…`);
     try{
+      // keep only the preview copy in memory (a full 12 MP photo costs ~45 MB); export re-reads the file
       const src=await decode(fs[i]);
-      const full=scaled(src,3000),th=scaled(src,520);
-      S.imgs.push({id:++uid,name:fs[i].name,full,th,rot:0,url:th.toDataURL('image/jpeg',.8)});
+      const th=scaled(src,520),w=src.width,h=src.height;
+      if(src.close)src.close();
+      S.imgs.push({id:++uid,name:fs[i].name,file:fs[i],w,h,th,rot:0,url:th.toDataURL('image/jpeg',.8)});
     }catch(e){setMsg(`Không đọc được ảnh “${fs[i].name}”.`)}
   }
   render();
@@ -334,7 +336,7 @@ TH.addEventListener('keydown',e=>{
 
 /* ---------- layout ---------- */
 function num(id,d,lo,hi){const v=parseFloat($(id).value);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d}
-function aspectOf(m){const w=m.full.width,h=m.full.height;return m.rot%180?h/w:w/h}
+function aspectOf(m){const w=m.w,h=m.h;return m.rot%180?h/w:w/h}
 function fitArea(a,cw,ch){const w=Math.min(cw,ch*a);return w*(w/a)}
 function bestArea(a,cw,ch,auto){const x=fitArea(a,cw,ch);return auto?Math.max(x,fitArea(1/a,cw,ch)*0.97):x} // slight preference for upright images
 function grids(n){const g=[];for(let c=1;c<=n;c++)if(n%c===0)g.push([c,n/c]);return g}
@@ -506,9 +508,11 @@ $('go').addEventListener('click',async()=>{
       for(let i=0;i<imgs.length;i++){
         setMsg(`Đang xử lý ảnh ${++k}/${total}…`);await new Promise(r=>setTimeout(r,0));
         const m=imgs[i],[cx,cy]=cellXY(L,i),pl=place(m,L);
-        const nat=pl.rot%180?m.full.height/pl.h:m.full.width/pl.w; // source px per mm along width
+        const nat=pl.rot%180?m.h/pl.h:m.w/pl.w; // source px per mm along width
         const d=Math.min(dpm,Math.max(nat,4));
-        const c=rasterize(m.full,pl.rot,pl.a,pl.w,pl.h,pl.w*d,pl.h*d);
+        let full=m.th;try{full=await decode(m.file)}catch(e){}
+        const c=rasterize(full,pl.rot,pl.a,pl.w,pl.h,pl.w*d,pl.h*d);
+        if(full.close)full.close();
         const bytes=await bytesOf(c,'image/jpeg',S.q==='hi'?.92:.82);
         const r={bytes,pw:c.width,ph:c.height,x:cx+pl.dx,y:cy+pl.dy,w:pl.w,h:pl.h};
         p.imgs.push(r);if(p.border)p.borders.push([r.x,r.y,r.w,r.h]);
